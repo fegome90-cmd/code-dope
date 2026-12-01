@@ -226,9 +226,13 @@ distintos. Los intervalos son medianas por ejecución; p95 es descriptivo.
 
 El procesamiento de host, Git y clonado tuvo 18.00 ms de mediana en la llamada
 más lenta de cada par. El guest de pared no es CPU, y las fases se solapan; no
-deben sumarse como coste serial. No se demostró sobrecoste cero ni una mejora del perfil: P−D pareado −0.32 ms de mediana, IQR 5.08,
-p95 +15.38 ms (15 comparaciones con P más lento y 17 con P más rápido). La salida de Node tras la terminación solicitada fue código 1 en
-40/40; no es el incidente nativo 139.
+deben sumarse como coste serial. Para medir el coste de las marcas, se comparó
+el worker instrumentado (`P`) con el mismo worker sin instrumentar (`D`), ambos
+con Git asíncrono. Para el tiempo total de la consulta, `P−D` tuvo una mediana
+de −0.32 ms, IQR de 5.08 ms y p95 de +15.38 ms: `P` fue más lento en 15
+comparaciones y más rápido en 17. Esto no demuestra sobrecoste cero ni una mejora.
+La salida de Node tras la terminación solicitada fue código 1 en 40/40; no es
+el incidente nativo 139.
 
 ### P2 y decisión acotada
 
