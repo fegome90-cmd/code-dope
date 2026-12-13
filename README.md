@@ -18,7 +18,7 @@ Para buscar un patrón según la tarea, ver **[`catalog/patterns.json`](catalog/
 | Package version | `v0.1.0` |
 | Node.js Target | `>=22.18 (.node-version: 24)` |
 | Files | 20 src · 5 examples/snippets · 17 test files · 15 scripts |
-| Last non-sync commit | `d7bf154` (2026-12-01) |
+| Last non-sync commit | `eabe34c` (2026-12-13) |
 | Core Library | Included in this tree |
 <!-- AUTO:STATUS:END -->
 
@@ -209,6 +209,9 @@ Documentos: [RESEARCH.md](RESEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · 
 <!-- AUTO:RECENT_MERGES:START -->
 | Commit | Date | Summary |
 | --- | --- | --- |
+| `eabe34c` | 2026-12-13 | fix(ci): reconcile main with the npm library and verify worker outcomes |
+| `64492f8` | 2026-11-26 | Merge pull request #7 from fegome90-cmd/chore/readme-auto-sync-pr |
+| `bf5057d` | 2026-11-26 | Merge pull request #6 from fegome90-cmd/docs/beautify-readme-auto-sync |
 | `e0ff96b` | 2026-11-26 | Merge pull request #5 from fegome90-cmd/tester |
 | `ab09eee` | 2026-11-26 | Merge pull request #3 from fegome90-cmd/main |
 <!-- AUTO:RECENT_MERGES:END -->
