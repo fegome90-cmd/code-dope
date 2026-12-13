@@ -2,23 +2,56 @@
 
 ## Resultado y alcance
 
-El PR #13 contiene un PoC ejecutable para descubrir, resolver y ejecutar llamadas
-directas o programas mediante el worker real. La API y el CLI están en `poc/`;
-el [README](README.md) contiene los comandos y el formato de configuración.
+La implementación del PoC partió de `9ea7c8e66e0b8ca7a566c7a43b1801c3e0298759`,
+en `feat/capability-selection-research` hacia `developer`. La etapa original se
+limitó a `research/capability-selection/`. El candidato de integración incluyó
+por separado el arreglo `8665e7f` en la policy del núcleo y su distribución; no
+cambió dependencias de producción, lockfiles ni CI.
 
-La implementación parte de `9ea7c8e66e0b8ca7a566c7a43b1801c3e0298759`, en
-`feat/capability-selection-research` hacia `developer`. Se conserva el PR existente.
-La etapa original se limitó a `research/capability-selection/`. El candidato
-de integración añade por separado el arreglo `8665e7f` en la policy del núcleo
-y su distribución. No cambia dependencias de producción, lockfiles ni CI.
-No hay merge, promoción, publicación ni auto-merge.
+Históricamente, el PR #13 presentó el PoC para descubrir, resolver y ejecutar
+llamadas directas o programas mediante el worker real. El PR #15 integró el PoC
+y la corrección en `developer` (`f6e4024e9154cc5e2f547f1b13d1d1a17459c4ee`). La
+API y el CLI están en `poc/`; el [README](README.md) contiene comandos y formato
+de configuración. Este delta documental sigue local, no se publicó en el PR #13
+y no modifica PRs o ramas ni realiza otro merge, promoción o publicación.
+
+## ANCLA T1 — rendimiento acotado
+
+La medición corresponde al snapshot previo fijado, no a una corrida nueva sobre
+este candidato documental. En 32 bloques medidos (+8 calentamientos), WORKER fue
++46,26/+45,80 ms frente a DIRECT con Git igualado. Git asíncrono ahorró
+−19,57/−20,57 ms en el consumidor; no se atribuye esa mejora al sandbox. P2 sigue
+NOT_VERIFIED para el snapshot/experimento T1, sin inferencias allí; un canary T4
+posterior midió usage en una sola celda sintética, no una matriz ni un punto de
+equilibrio general. La evidencia completa, incluidas las unidades y límites de
+carga/perfil, está en [POC](evidence/POC.md#evidencia-ancla-de-rendimiento-en-snapshot-previo-t1)
+y [RESEARCH, Parte V](RESEARCH.md#parte-v--ancla-t1-rendimiento-y-decisión).
+
+GO se limita a la tarea fija autorizada y al consumidor acotado medidos. No
+establece AUTO ni autoriza cambios del núcleo. Antes de reabrirlos, falta acordar
+cobertura equivalente por frontera y presupuesto por tarea, y verificar la
+cancelación exigida fuera del handler asíncrono cooperativo. T3 sí
+observó denegación simétrica para la misma herramienta registrada sin grant. Pool
+sigue opt-in; `exit 139` permanece NOT_VERIFIED. Los gates históricos son
+cronológicos: fixture 0/5, base histórica posterior 4/5, gate vigente 5/5 en el
+snapshot previo; ese 5/5 no es una verificación del candidato nuevo.
+
+## ANCLA T3–T5 — estado
+
+T3 confirma NO_GO para intercambiar DIRECT y WORKER con el contrato actual; T4
+fue un canary sintético inicial con 4/4 respuestas correctas, insuficiente para
+atribuir causalidad o fijar un punto de equilibrio. Se conserva el GO local de
+ANCLA para el consumidor acotado, y una regla futura queda DEFER. P2 general y
+`exit 139` siguen NOT_VERIFIED; pool permanece opt-in. No se cambia el núcleo,
+selector, defaults o policy ni se promueve. El detalle y los límites están en
+[POC, T3–T5](evidence/POC.md#t3t5--paridad-canary-y-cierre).
 
 ## Leer y reproducir
 
 1. [README](README.md): API, CLI, ejemplos y límites.
 2. [Evidencia P01–P15](evidence/POC.md) y [recibo reproducible](evidence/poc-verification.json).
 3. [Consumo real por agente](evidence/agent-consumption.json), distinto de una matriz del resolver.
-4. [RESEARCH.md](RESEARCH.md), Parte IV; las partes anteriores conservan historia.
+4. [RESEARCH.md](RESEARCH.md), Partes IV–V; las partes anteriores conservan historia.
 
 ```bash
 npm ci
@@ -58,7 +91,11 @@ El [recibo de revisión](evidence/review.json) conserva los hashes y resultados.
    investigación; no prometer hoy instalación o import raíz sin QuickJS.
 4. Conectar un host nativo real si existe una necesidad. La simulación actual sólo
    verifica el contrato; el host permanece NOT_VERIFIED.
-5. Evaluar otros backends, presupuestos de tarea y estabilidad del pool únicamente
-   si la siguiente etapa los requiere. No bloquean la revisión del PoC actual.
+5. Antes de AUTO o de cambios del núcleo, verificar P2, acordar cobertura
+   equivalente por frontera y presupuesto por tarea, y comprobar la cancelación
+   exigida fuera del handler asíncrono cooperativo. T3 observó denegación simétrica
+   para la misma herramienta registrada sin grant; Git síncrono y rollback no se
+   midieron. Mantener pool opt-in y `exit 139` NOT_VERIFIED; evaluar otros backends
+   solo si una etapa autorizada lo requiere.
 
 La versión semántica y los exports del paquete no cambian en esta entrega.

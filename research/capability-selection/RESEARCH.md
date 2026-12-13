@@ -1198,3 +1198,48 @@ escritura iniciada puede terminar después del timeout.
 
 El trabajo se detiene en la entrega del candidato y su evidencia. El mantenedor
 revisa antes de autorizar integración definitiva, promoción o publicación.
+
+# PARTE V — ANCLA T1: rendimiento y decisión
+
+El factorial bloqueado de la tarea Git fija midió +46,26/+45,80 ms para WORKER
+frente a DIRECT con Git igualado; Git asíncrono ahorró −19,57/−20,57 ms en el
+consumidor. Esto favorece considerar DIRECT solo cuando una operación autorizada
+ya resuelve esa tarea acotada: la diferencia WORKER mide el camino Code Mode de
+este cliente, no QuickJS aislado, y el ahorro asíncrono pertenece al consumidor.
+No es una medición del candidato documental nuevo ni una regla general. Las
+unidades, límites, perfil y evidencia de procedencia están en [POC, ANCLA T1](evidence/POC.md#evidencia-ancla-de-rendimiento-en-snapshot-previo-t1).
+
+- **Decisión:** GO únicamente para la tarea fija, autorizada y el consumidor
+  acotado medidos. AUTO y cambios del núcleo quedan aplazados.
+- **P2:** NOT_VERIFIED para el snapshot/experimento T1, sin inferencias ni usage
+  real allí. Un canary T4 posterior sí midió usage en una celda sintética, pero
+  no completa una matriz ni verifica un punto de equilibrio general. No se
+  generaliza a otros modelos, tareas o consumidores.
+- **Paridad y cancelación pendientes:** T3 comprobó una denegación simétrica
+  para la misma herramienta registrada sin grant, pero queda acordar cobertura
+  equivalente por frontera y presupuesto por tarea (DIRECT por solicitud frente
+  a WORKER por programa), y verificar la cancelación exigida fuera del handler
+  asíncrono cooperativo; Git síncrono y rollback no se midieron.
+- **Límites:** pool sigue opt-in; `exit 139` permanece NOT_VERIFIED; la carga no
+  autoriza superar la concurrencia ensayada.
+- **Reproducción:** el bundle y su miembro se verifican por separado; los scripts
+  versionados reproducen el PoC funcional, no esta medición ANCLA. Ver detalles
+  y procedimiento de cotejo en [POC, ANCLA T1](evidence/POC.md#evidencia-ancla-de-rendimiento-en-snapshot-previo-t1).
+
+## ANCLA T3–T5 — cierre documental
+
+T3 confirma NO_GO para sustituir DIRECT y WORKER bajo el contrato actual: difieren
+las unidades de presupuesto y la cobertura por frontera, aunque la misma
+herramienta registrada sin grant produjo una denegación simétrica. T4 obtuvo
+4/4 respuestas correctas en una celda sintética; D frente a C observó −127 ms y
++13 tokens, sin efecto causal ni ganador general. P2 general y el punto de
+equilibrio siguen NOT_VERIFIED.
+
+Se conserva el GO local de ANCLA para Git asíncrono en el consumidor acotado y
+DIRECT para la tarea fija autorizada; una regla futura queda DEFER. Para
+reabrirla hacen falta presupuesto por tarea, cobertura por frontera, cancelación
+requerida y medición de una clase concreta frente al mejor DIRECT autorizado con
+calidad equivalente. No se cambian núcleo, selector, defaults o policy ni se
+promueve. Pool sigue opt-in y `exit 139` permanece NOT_VERIFIED. El detalle de
+T3–T5, sus límites y la única tabla del canary están en
+[POC, T3–T5](evidence/POC.md#t3t5--paridad-canary-y-cierre).
