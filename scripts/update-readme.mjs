@@ -135,7 +135,7 @@ export function collectRepoState(root) {
   const srcFiles = walkFiles(root, "src");
   const exampleFiles = walkFiles(root, "examples");
   const snippetFiles = walkFiles(root, "snippets");
-  const testFiles = walkFiles(root, "tests");
+  const testFiles = walkFiles(root, "tests").filter(file => /(?:\.test\.ts$|\/test_[^/]+\.py$)/.test(file));
   const scriptFiles = walkFiles(root, "scripts");
 
   const logRaw = runGit(root, [
@@ -214,23 +214,23 @@ export function renderStatusBlock(state) {
   const branchRelease =
     !pkg && srcFiles.length === 0
       ? "`main` · pre-merge (docs & sync)"
-      : `\`v${pkg?.version ?? "0.0.0"}\` (\`main\`)`;
+      : `\`v${pkg?.version ?? "0.0.0"}\``;
 
   const coreLibraryStatus = hasCoreLibrary
-    ? "Merged on `main`"
+    ? "Included in this tree"
     : hasBootstrapSrc
       ? "Bootstrap on `main` (PR #2 pending)"
       : "Pending merge (PR #1 / PR #2)";
 
-  const trackedSummary = `${srcFiles.length} src · ${exampleFiles.length + snippetFiles.length} examples/snippets · ${testFiles.length} tests · ${scriptFiles.length} scripts`;
+  const trackedSummary = `${srcFiles.length} src · ${exampleFiles.length + snippetFiles.length} examples/snippets · ${testFiles.length} test files · ${scriptFiles.length} scripts`;
 
   return [
     "| Field | Value |",
     "| --- | --- |",
-    `| Branch / Release | ${branchRelease} |`,
+    `| Package version | ${branchRelease} |`,
     `| Node.js Target | \`${escapeMarkdownCell(nodeTarget)}\` |`,
-    `| Tracked Files | ${trackedSummary} |`,
-    `| HEAD Commit | \`${headSha}\` (${headDate}) |`,
+    `| Files | ${trackedSummary} |`,
+    `| Last non-sync commit | \`${headSha}\` (${headDate}) |`,
     `| Core Library | ${coreLibraryStatus} |`,
   ].join("\n");
 }
@@ -330,7 +330,7 @@ export function renderBenchmarksBlock(state) {
     }
     if (typeof m.candidateCodeChars_modelOutput === "number") {
       lines.push(
-        `| Model-written code chars | — | ${formatNumber(m.candidateCodeChars_modelOutput)} | Measured |`,
+        `| Scripted code chars | — | ${formatNumber(m.candidateCodeChars_modelOutput)} | Measured |`,
       );
     }
     if (m.toolWallClockMsMedian) {
@@ -390,7 +390,7 @@ export function renderRecentMergesBlock(state) {
 
   if (usingFallbackCommits) {
     lines.push(
-      "Showing latest commits on `main` (no PR merge commits yet).",
+      "Showing latest commits (no PR merge commits yet).",
       "",
     );
   }
@@ -444,7 +444,7 @@ export function renderSvgStatusInner(state) {
   const columns = [
     {
       x: 48,
-      label: "MAIN STATE",
+      label: "PACKAGE",
       value: mainState,
       color: mainStateColor,
       mono: false,
@@ -465,7 +465,7 @@ export function renderSvgStatusInner(state) {
     },
     {
       x: 924,
-      label: "HEAD SYNC",
+      label: "LAST NON-SYNC",
       value: headSync,
       color: "#3FB950",
       mono: true,

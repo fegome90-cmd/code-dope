@@ -1,187 +1,217 @@
-![code-dope — Sandboxed Code Mode Library for AI Agents and MCP](./assets/readme/hero.svg)
+# code-dope — biblioteca reutilizable de Code Mode
 
-![code-dope Live Repository Telemetry](./assets/readme/status-badge.svg)
+Biblioteca experimental para que agentes, plugins y servidores MCP ejecuten **Code Mode** (el modelo escribe un programa que llama varias herramientas) sin reescribir cada vez el sandbox, las políticas ni los patrones.
 
-> **Branch status note:** `main` currently holds the bootstrap TypeScript package, governance/CI scaffolding (`PR #1` & `PR #4` merged), and automated README-sync baseline. The full Code Mode runtime, executors, recipes, tests, and benchmarks live on open PR #2 (`feat/code-mode-library`). All dynamic sections below (`AUTO:*`) reflect the live `main` tree and auto-update on merge.
+- **Nivel 1. Hosts con Code Mode nativo** (Cloudflare, Claude PTC): helpers y recipes que se pegan en el código. Ver `src/sandbox/helpers.js` y `snippets/ptc_helpers.py`.
+- **Nivel 2. Plugins y servidores MCP**: `createCodeModeMcpServer`, `createSearchExecuteMcpServer`, `createCodeRunner`, `withPolicy`, recipes.
+- **Nivel 3. Hosts sin Code Mode** (Node): `WorkerExecutor` (por defecto: worker thread desechable con QuickJS-WASM dentro), `PooledWorkerExecutor` (`isolation: "pool"`: workers precalentados y reutilizados) y `QuickJSExecutor` (inline). Los tres implementan el contrato `Executor` de `@cloudflare/codemode`.
 
-[Roadmap](docs/roadmap.md) · [Agents](AGENTS.md) · [Contributing](CONTRIBUTING.md) · [Anchor](ANCHOR.yaml) · [Glossary](GLOSSARY.md) · [Security](SECURITY.md)
+Para buscar un patrón según la tarea, ver **[`catalog/patterns.json`](catalog/patterns.json)** (índice para agentes).
+
+![Code Dope](assets/readme/hero.svg)
+
+![Resumen del paquete](assets/readme/status-badge.svg)
 
 <!-- AUTO:STATUS:START -->
 | Field | Value |
 | --- | --- |
-| Branch / Release | `v0.0.0` (`main`) |
-| Node.js Target | `>=24 <25 (.node-version: 24)` |
-| Tracked Files | 1 src · 0 examples/snippets · 0 tests · 7 scripts |
-| HEAD Commit | `bf5057d` (2026-11-26) |
-| Core Library | Bootstrap on `main` (PR #2 pending) |
+| Package version | `v0.1.0` |
+| Node.js Target | `>=22.18 (.node-version: 24)` |
+| Files | 20 src · 5 examples/snippets · 17 test files · 15 scripts |
+| Last non-sync commit | `eabe34c` (2026-12-13) |
+| Core Library | Included in this tree |
 <!-- AUTO:STATUS:END -->
 
----
+## Instalación
 
-## Why `code-dope`
-
-Traditional tool calling forces an AI model to bounce back and forth across multiple turns—loading raw tool payloads into context on every hop. **Code Mode** flips that loop: the model writes a single JavaScript `async` arrow function that composes multiple tools, filters and aggregates intermediate payloads inside a **QuickJS-WASM** sandbox, and returns only the distilled result across a **fail-closed host policy boundary**.
-
-`code-dope` packages the sandbox, host policy gates, MCP adapters, discovery search, and reusable patterns so AI agents, plugins, and MCP servers do not have to re-implement them from scratch.
-
-### Verified Proof (from PR #2 `feat/code-mode-library`)
-
-Measured on Node `v22.23.5` (synthetic data, in-memory MCP, median of 20 runs in `bench/RESULTS.json` on `origin/feat/code-mode-library`):
-
-- **80.6% less tool output reaching the model:** `4,402` chars (baseline) → `854` chars (Code Mode), with the same `5` underlying tool invocations.
-- **Partial failure handling in one call:** When `customer c-1` is unavailable, baseline returns an error and costs `1` extra turn; Code Mode returns `{ complete: false, partialOrdersReturned: 10, failedCustomers: [{ id: "c-1", error: "customer c-1 unavailable" }] }` in the same call.
-- **24x smaller tool surface on large catalogs:** `createSearchExecuteMcpServer` (`search_tools` + `execute`) reduced `listTools` payload size by `24x` on an 83-tool catalog (`ARCHITECTURE.md` on `origin/feat/code-mode-library`).
-- **Tradeoff:** Code Mode trades ~`101.14 ms` median worker overhead (~`5.04 ms` inline) and a longer tool definition (`2,479` vs `928` chars) to cut model turns (`6` sequential / `4` parallel → `2` scripted) and cumulative context (`25,470` → `6,533` chars estimated).
-
----
-
-## Architecture: 3 Tiers & Trust Boundary
-
-![code-dope 3-Tier Architecture and Security Trust Boundary](./assets/readme/architecture.svg)
-
-| Tier | Scope (PR #2 `feat/code-mode-library`) | Key Primitives |
-| --- | --- | --- |
-| **Level 1 · Sandbox Snippets** | Hosts with native Code Mode (Cloudflare, Claude PTC) | Zero-import `src/sandbox/helpers.js` (`parallel`, `settle`, `paginate`, `batch`, `retry`, `pick`, `where`, `countBy`, `summarize`, `requireFields`, `evidence`, `result`) and `snippets/ptc_helpers.py` |
-| **Level 2 · Adapters, Discovery & Policy** | Plugins and MCP servers | `createCodeModeMcpServer`, `createSearchExecuteMcpServer` (`searchTools`, `typesFor`), `createCodeRunner`, `withPolicy` / `guardFns` / `createAuditLog`, 3 recipes (`paginatedFilter`, `fanOutEnrich`, `guardedBulkUpdate`), 15 indexed patterns (`catalog/patterns.json`) |
-| **Level 3 · Node.js Executors** | Hosts without native Code Mode | `WorkerExecutor` (default: disposable `node:worker_threads`, `env: {}`, `128 MiB` V8 heap, `1,000 ms` kill grace, hard `worker.terminate()`) wrapping `QuickJSExecutor` (`quickjs-emscripten@0.32.0`) |
-
----
-
-## Repository Modules (Live on `main`)
-
-<!-- AUTO:MODULES:START -->
-| Area | Files | Contents |
-| --- | --- | --- |
-| `src/` | 1 | `src/index.ts` |
-| `examples/` | 0 | Pending merge (`PR #2 feat/code-mode-library`) |
-| `snippets/` | 0 | Pending merge (`PR #2 feat/code-mode-library`) |
-| `scripts/` | 7 | `scripts/check-docs.mjs`, `scripts/check-secrets.sh`, `scripts/package.test.mjs`, `scripts/scan-staged-secrets.mjs`, `scripts/scan-staged-secrets.test.mjs`, `scripts/update-readme.mjs`, +1 more |
-<!-- AUTO:MODULES:END -->
-
----
-
-## Benchmarks & Pattern Catalog
-
-<!-- AUTO:BENCHMARKS:START -->
-| Source | Status | Details |
-| --- | --- | --- |
-| `bench/RESULTS.json` | Pending PR #2 merge | Auto-populates measured Code Mode vs baseline metrics upon merge |
-| `catalog/patterns.json` | Pending PR #2 merge | Auto-populates indexed pattern counts and levels upon merge |
-<!-- AUTO:BENCHMARKS:END -->
-
----
-
-## Quickstart & Usage
-
-### 1. Live on `main`: Bootstrap Package & README Sync
+Node ≥ 22.18. En desarrollo se ejecutan las fuentes TS por type stripping; los consumidores cargan JavaScript y declaraciones desde `dist/`, incluido en Git.
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm typecheck
-pnpm test
-node scripts/update-readme.mjs          # sync AUTO blocks & status SVG from repo state
-node scripts/update-readme.mjs --check  # verify zero drift (exits non-zero if stale)
+git clone https://github.com/fegome90-cmd/code-dope.git
+cd code-dope
+git switch --detach origin/developer  # para verificar el código integrado
+npm ci
+npm run test:all      # deriva de dist + JS + Python + tipos + instalación del paquete
 ```
 
-### 2. Core Library Usage (PR #2 `feat/code-mode-library`, pending merge)
-
-Once PR #2 merges, `code-dope` runs on **Node >= 22.18** using native ESM TypeScript type-stripping (no build step required):
+Desde otro proyecto, fija un tag o commit que incluya `dist/`:
 
 ```bash
-npm install
-npm run test:all      # JS tests + Python tests + typecheck
-npm run bench         # synthetic in-memory MCP benchmark
-npm run example:plugin
-npm run example:mcp
+npm install 'git+ssh://git@github.com/fegome90-cmd/code-dope.git#<tag-o-commit>'
 ```
 
-#### Wrap an existing MCP server with `code` + fail-closed policy
+Importa `code-dope` o `code-dope/mcp`. No hay `prepare` ni compilación al instalar; el paquete no requiere permitir scripts de build en npm, pnpm o Bun. La instalación del tarball con npm se verifica en `test:pkg`; npm y pnpm desde Git tienen evidencia del prototipo D1, y Bun queda pendiente de ejecución directa. La autenticación de Git depende del acceso al repositorio.
+
+Tras modificar `src/`, ejecuta `npm run build` y agrega `src/` y `dist/` al mismo commit. `check:dist` reconstruye con TypeScript 5.9.3 y exige que `dist/` coincida con el índice de Git y no contenga archivos sin versionar; agrega el build actualizado al índice antes de la verificación previa al commit. `test:pkg` instala un tarball en un directorio temporal y prueba inline, worker, pool y consumo TypeScript.
+
+Para usar `code-dope/mcp`, instala también sus dependencias en el consumidor con `npm install @modelcontextprotocol/sdk@^1.25.0 zod@^4`. Para el núcleo basta el paquete base.
+
+Los archivos de pruebas se ejecutan uno a uno para que las pruebas de carga de CPU y memoria no agoten los plazos de otros procesos. Se conserva el paralelismo de cada escenario. La suite de seguridad de fase 3 usa las entradas públicas del paquete recién compilado para medir los plazos del worker sobre el JavaScript distribuido.
+
+## Uso rápido
+
+### Servidor MCP: envolver un servidor existente en una herramienta `code`
 
 ```ts
 import { createCodeModeMcpServer } from "code-dope/mcp";
-
 const server = await createCodeModeMcpServer({
-  upstream: myMcpServer,
+  upstream: myMcpServer,                       // McpServer con tus herramientas
   policy: {
-    read: ["list_orders", "get_customer"],
-    write: ["update_order"],
+    read: ["list_orders", "get_customer"],     // sin efectos
+    write: ["update_order"],                   // requieren approve()
     approve: async ({ tool, args }) => askHuman(tool, args),
     maxCalls: 50,
-    audit: (entry) => log(entry),
+    audit: (r) => log(r),
   },
 });
 await server.connect(new StdioServerTransport());
 ```
 
-For large tool catalogs, use `createSearchExecuteMcpServer` to expose `search_tools` + `execute` and load schemas only for matched tools.
+El adaptador registra `code` directamente. Su descripción ofrece tipos y un ejemplo solo para las herramientas clasificadas por la política y no denegadas. Con catálogos grandes conviene `createSearchExecuteMcpServer`, que expone `search_tools` + `execute` y solo entrega los tipos de las herramientas encontradas.
 
-#### Run sandboxed Code Mode in a plugin (without MCP)
+`code` entrega resultados como texto JSON (o `undefined` si no hay resultado) y limita las respuestas a 24 000 caracteres, incluido el marcador de truncamiento. Si necesitas JSON completo, filtra o pagina antes de devolver el resultado.
+
+Ambos adaptadores mantienen una sola conexión con el upstream y leen todas las páginas del catálogo, conservando la validación de `outputSchema` y los requisitos de ejecución por tareas. Un cursor repetido falla durante la construcción. Entrega un upstream todavía sin conectar; si ya tiene una conexión, el adaptador la rechaza y la deja intacta. Al cerrar el adaptador o desconectar su consumidor se cierran su conexión y cualquier pool creado internamente. Un `executor` suministrado por el caller sigue siendo responsabilidad del caller. `await server.close()` espera la limpieza; también se limpia si falla la inicialización.
+
+En MCP y en catálogos planos pasados a `withPolicy`, una regla que coincide con el nombre de una herramienta con puntos necesita el prefijo `codemode.`, por ejemplo, `codemode.catalog.lookup`. Un prefijo desconocido en esa regla se rechaza antes de ejecutar código. Los catálogos con proveedores explícitos conservan sus reglas por proveedor.
+
+### Plugin con herramientas propias (sin MCP)
 
 ```ts
 import { createCodeRunner, paginatedFilter } from "code-dope";
-
-const runner = createCodeRunner({
-  tools: { notes: { list_notes, archive_note } },
-  policy: { read: ["list_notes"], write: ["archive_note"], approve },
-});
-
-const code = paginatedFilter.build({
-  namespace: "notes",
-  listTool: "list_notes",
-  cursorArg: "offset",
-  where: { tag: "ideas" },
-});
-const res = await runner.run(code);
-// res.result, res.error, res.logs, res.audit
+const runner = createCodeRunner({ tools: { notes: { list_notes, archive_note } },
+  policy: { read: ["list_notes"], write: ["archive_note"], approve } });
+const r = await runner.run(paginatedFilter.build({ namespace: "notes", listTool: "list_notes", cursorArg: "offset", where: { tag: "ideas" } }));
+// r.result, r.error, r.logs, r.audit
 ```
 
-#### Inside the sandbox
+Llama a `await runner.close()` para liberar limpiamente los workers cuando uses `isolation: "pool"`. `close()` es idempotente y marca el runner como cerrado (las llamadas posteriores a `run()` devuelven `"CodeRunner is closed"`); bajo `isolation: "worker"` o `"inline"` no cancela ejecuciones ya en curso.
+
+Ejemplo completo en `examples/plugin-consumer/` (`npm run example:plugin`). Cliente MCP real por stdio en `examples/mcp-client/` (`npm run example:mcp`).
+
+### Dentro del sandbox
 
 ```js
 async () => {
-  const all = await helpers.paginate((cursor) =>
-    codemode.list_orders(cursor == null ? {} : { cursor })
-  );
-  const settled = helpers.settle(
-    await helpers.parallel(ids.map((id) => () => codemode.get_customer({ id })))
-  );
-  return helpers.summarize(
-    helpers.pick(helpers.where(all.items, { status: "pending" }), ["id", "total"])
-  );
+  const all = await helpers.paginate((cursor) => codemode.list_orders(cursor == null ? {} : { cursor }));
+  return helpers.summarize(helpers.pick(helpers.where(all.items, { status: "pending" }), ["id", "total"]));
 }
 ```
 
----
+## Garantías de seguridad (y sus límites)
 
-## Security Boundaries & Known Limits
+- El código del modelo corre en QuickJS-WASM: sin `require`, `process`, `fetch`, fs, timers ni red. Por el puente solo cruzan strings JSON; ningún objeto del host entra al guest. Verificado en `tests/executor.test.ts` y en la revisión independiente.
+- Por defecto (`isolation: "worker"`) cada ejecución usa un worker thread nuevo, con `env` vacío y límite de heap V8. Un bucle de CPU no bloquea el host y un watchdog puede terminar el worker. `isolation: "pool"` reutiliza workers precalentados (p50 2,74 ms en este bench): cada ejecución recibe un runtime y contexto QuickJS nuevos, pero comparte el módulo WASM cargado. El worker se descarta tras **cualquier** ejecución con error y tras `maxUses` (100) usos. Con `prewarm: true`, el reemplazo comienza a calentarse al reciclar; `stats.warming` cuenta los slots todavía sin señal de disponibilidad. El reaping por `idleMs` no crea reemplazos. Los workers ociosos no retienen el proceso; `close()` detiene el pool. `isolation: "inline"` midió p50 2,44 ms, pero un bucle bloquea el event loop hasta el deadline.
+- Límites: timeout de reloj (incluye la espera de herramientas), interrupción de CPU, memoria, stack, logs, llamadas en vuelo y tamaño y profundidad del resultado.
+- La policy envuelve las funciones host **antes** de que el sandbox las vea, así que el código no puede saltarse la allowlist, las aprobaciones, la validación ni el presupuesto. Es fail-closed: una herramienta sin clasificar se deniega, y una escritura sin `approve` también. Sin colisión, los nombres se comparan sanitizados (`delete-user` = `delete_user`). Si coexisten variantes con el mismo sanitizado, `read`, `write` y `validate` requieren el nombre exacto: `"*"` no sustituye esa clasificación explícita. `deny` sigue denegando todas las variantes sanitizadas. Ambos servidores MCP omiten de los tipos y la descripción las variantes que colisionan y no están permitidas; las admitidas se anuncian por su nombre exacto. Un nombre sin punto aplica a todos los proveedores; `proveedor.tool` aplica sólo a ese proveedor en allowlists, deny y validadores. Si el nombre real contiene un punto, usa `proveedor.nombre.con.punto`. Caller, validador y aprobador no pueden mutar la copia privada que recibe la herramienta: cada hook recibe su propia copia. Si una llamada vence por timeout, su efecto puede igual completarse (queda auditada como `outcome: "unknown"`), así que las herramientas de escritura deberían ser idempotentes.
+- `withPolicy` cierra los permisos al terminar `execute`, tanto en inline como en worker y pool: una aprobación tardía no puede iniciar una herramienta. El aprobador recibe `signal`, que se aborta al cierre. Las llamadas que ya empezaron pueden completarse; si su registro se emite después del cierre lleva `afterExecutionEnd: true`. `guardFns` usado por separado no conoce ese ciclo de vida y sus guards permanecen abiertos.
+- Si el sink de auditoría lanza o rechaza una promesa, se conserva el resultado real de la herramienta o la denegación original. El sink debe manejar sus errores de entrega; la biblioteca no garantiza auditoría durable. Los logs guest se entregan con el resultado normal del worker: un crash o una terminación forzada puede perderlos y devolver `logs: []`.
+- Las credenciales viven solo en las funciones host.
+- **Límites:** QuickJS-emscripten no está auditado (lo dice su propio autor). Un worker thread comparte proceso con el host, así que no es un límite de SO. El primer intento de carga sostenida terminó con un **fallo nativo del proceso (`Segmentation fault`, exit 139)**; un segundo intento completó la carga, pero la causa sigue sin determinarse. Para código hostil, ejecuta el servidor además en un proceso o contenedor de bajo privilegio. El texto que devuelven las herramientas puede traer prompt injection: la descripción de la herramienta lo advierte al modelo, pero no se filtra. Evidencia y límites en [RESEARCH.md](RESEARCH.md) §5 y §8 y [bench/SOAK.json](bench/SOAK.json).
 
-Designed for defense-in-depth in PR #2 (`feat/code-mode-library`), with explicit operational boundaries:
+![Arquitectura de Code Dope](assets/readme/architecture.svg)
 
-- **JSON-only host bridge:** Model code runs inside `QuickJSExecutor` (`quickjs-emscripten@0.32.0`) with no `require`, `process`, `fetch`, `fs`, or timers. Only JSON strings cross the bridge; host objects and credentials stay outside the guest.
-- **Disposable worker isolation:** `WorkerExecutor` (default) spawns a fresh `node:worker_threads` instance with `env: {}` and a `128 MiB` heap limit, terminating the worker if execution hits the deadline. `QuickJSExecutor` enforces `timeoutMs: 30_000`, `memoryLimitBytes: 32 MiB`, `maxStackBytes: 512 KiB`, `maxLogLines: 200`, and `maxPendingCalls: 64`.
-- **Fail-closed host policy:** `withPolicy` wraps host functions before the sandbox sees them: unclassified tools are denied, writes require per-call `approve()` (sync or async) plus argument / Zod `safeParse` validation, and tool names are matched sanitized (`delete-user` == `delete_user`). Defaults: `maxCalls: 50`, `callTimeoutMs: 15_000`, `maxResultChars: 1_000_000`, and audit outcomes `"done" | "failed" | "unknown"`.
-- **Known limits & `NOT_VERIFIED` items:**
-  - `quickjs-emscripten` is not security-audited, and a `worker_threads` worker shares the host OS process—run hostile workloads inside an OS container or low-privilege process.
-  - A timed-out write tool may still complete on the host (`outcome: "unknown"`), so write tools should be idempotent.
-  - Tool outputs can carry prompt injection; tool descriptions warn the model, but responses are not sanitized.
-  - Real LLM token counts, real model latency, unaided LLM code generation, and networked MCP servers are `NOT_VERIFIED` in the synthetic benchmark.
+## Benchmark (`npm run bench`, datos sintéticos, MCP en memoria)
 
----
+Resultados de [bench/RESULTS.json](bench/RESULTS.json). Los turnos y el contexto se estiman con un guion fijo.
 
-## Recent Merges & Commits
+<!-- AUTO:BENCHMARKS:START -->
+Measured on Node `v24.22.3` (20 runs, `2026-11-26T12:43:13.995Z`) — pending orders of gold-tier customers -> ids, totals, sum (synthetic data, in-memory MCP):
+
+| Metric | Baseline (tool-by-tool) | Code Mode | Source |
+| --- | --- | --- | --- |
+| Tool invocations | 5 | 5 | Measured |
+| Tool output chars reaching model | 4,402 | 854 (**-80.6%**) | Measured |
+| Tool definition chars | 928 | 2,436 | Measured |
+| Scripted code chars | — | 721 | Measured |
+| Median wall-clock (ms) | 0.43 ms | 61.53 ms (worker) / 2.44 ms (inline) | Measured |
+| Partial failure handling | 1 error (+1 extra turn) | `complete: false`, 10 partial orders, 1 failed | Measured |
+| Model turns | 6 (seq) / 4 (parallel) | 2 | Derived (scripted) |
+| Cumulative context chars estimate | 25,470 | 6,447 | Derived (scripted) |
+
+**Pattern Catalog (`catalog/patterns.json`, v0.1.0):** 15 indexed patterns (L1: 6 · L2: 8 · L3: 1).
+
+**Not verified in synthetic bench:** real input/output tokens (no tokenizer or model in the loop; chars/4 is only a rough proxy); model latency; whether a model writes the candidate code unaided; behaviour over real network MCP servers.
+<!-- AUTO:BENCHMARKS:END -->
+
+| Ejecutor / condición | p50 (ms) | p95 (ms) |
+|---|---:|---:|
+| Baseline: llamadas individuales | 0,43 | 0,91 |
+| Worker efímero | 61,53 | 87,29 |
+| Pool caliente | 2,74 | 5,88 |
+| Pool tras error, con 150 ms de margen para el reemplazo | 6,07 | 7,94 |
+| Pool en frío, `prewarm: false` | 50,92 | 53,81 |
+| Inline | 2,44 | 4,64 |
+
+El margen de 150 ms del caso tras error queda fuera del intervalo medido. El caso frío crea un pool nuevo por muestra e incluye el arranque en `execute`. Las cifras describen esta máquina y esta carga; no son una promesa de latencia. Code Mode mantuvo las 5 llamadas externas y redujo el volumen enviado al modelo. El ahorro de turnos se deriva del script; tokens reales, tiempo del modelo y calidad del código generado siguen **NOT_VERIFIED**.
+
+Con las mismas 83 herramientas sintéticas habilitadas en ambos adaptadores, el test de discovery midió 39 757 → 1 710 caracteres de `listTools`: **23,25×**, con umbral de regresión de 20×. No es una medición de tokens.
+
+### Carga sostenida (`node bench/soak.ts`)
+
+Este bench es informativo y queda fuera de `test:all`. El segundo intento completó 5 000 ejecuciones por configuración, pool de tamaño 2, con 90 % OK, 5 % throw y 5 % timeout. Cada configuración terminó con 0 resultados inesperados y 502 workers creados. Las métricas completas y el primer intento fallido quedan en [bench/SOAK.json](bench/SOAK.json).
+
+| `maxUses` | RSS final / primer tramo | p95 final / primer tramo | Alertas de tendencia |
+|---|---:|---:|---|
+| 100 | 1,162× | 0,847× | Ninguna |
+| 1 000 | 1,023× | 1,126× | Ninguna |
+
+Los umbrales son RSS > 1,5× o p95 > 2×. El primer intento terminó con exit 139 antes de emitir una ventana de 500; su número de ejecuciones completadas es desconocido. Las comparaciones de 500 por configuración antes y después de M4 también pasaron, sin identificar la causa del crash. El reintento exitoso no demuestra estabilidad general. Los errores reciclan workers con frecuencia, por lo que esta mezcla tampoco valida 1 000 usos consecutivos exitosos por worker.
+
+La revisión del PR añadió [trazas de ciclo de vida acotadas](bench/POOL-LIFECYCLE.json), reproducibles con `node bench/pool-lifecycle.ts`: reciclaje normal, error recuperable, timeout sintético, fallo de arranque y cierre de un slot reservado. No es otra corrida del soak ni una corrección demostrada del fallo nativo. El pool continúa opt-in. Un fallo de warmup sólo se reintenta por demanda encolada; no crea una cadena de reemplazos ociosos. `close()` espera también los workers reciclados cuya terminación sigue pendiente, y todos sus callers esperan la misma limpieza.
+
+### Verificación del informe del pool
+
+El benchmark informativo conserva su código de salida. Para comprobar una corrida nueva, guarda su salida y exige que ambos comandos terminen correctamente.
+
+```bash
+report=$(mktemp)
+node bench/soak.ts --runs 50 > "$report" && npm run check:soak -- "$report" 50
+```
+
+Sin el último argumento, el verificador exige 5 000 ejecuciones por configuración. Rechaza informes parciales, fallos de cierre, recuentos inconsistentes, resultados inesperados y alertas de tendencia. La prueba corta de 50 por configuración no mide tendencias. El benchmark distingue un plazo agotado en el ejecutor de un error de arranque o una terminación forzada. Un informe válido solo acredita esa corrida.
+
+### Resultados parciales y helpers
+
+`guardedBulkUpdate` distingue `applied`, `stopped` y `pending`. `stopped` identifica el objetivo que falló y conserva `outcome: "unknown"` ante timeout; `pending` contiene sólo los objetivos que nunca se intentaron. No reintentes el objetivo detenido sin reconciliar su efecto. `helpers.retry` y el snippet Python nunca reintentan una denegación de policy, incluso con un predicado personalizado. `helpers.batch` exige un tamaño entero positivo y `countBy` conserva claves como `constructor` y `__proto__`.
+
+## Estructura
+
+<!-- AUTO:MODULES:START -->
+| Area | Files | Contents |
+| --- | --- | --- |
+| `src/` | 20 | `src/discovery-core.ts`, `src/discovery.ts`, `src/executor/default.ts`, `src/executor/pool-executor.ts`, `src/executor/quickjs-executor.ts`, `src/executor/worker-bridge.ts`, +14 more |
+| `examples/` | 4 | `examples/mcp-client/run.ts`, `examples/mcp-server/server.ts`, `examples/plugin-consumer/plugin.ts`, `examples/plugin-consumer/run.ts` |
+| `snippets/` | 1 | `snippets/ptc_helpers.py` |
+| `scripts/` | 15 | `scripts/build.mjs`, `scripts/check-dist.mjs`, `scripts/check-dist.test.mjs`, `scripts/check-docs.mjs`, `scripts/check-secrets.sh`, `scripts/check-soak.mjs`, +9 more |
+<!-- AUTO:MODULES:END -->
+
+```
+src/executor/                      nivel 3: WorkerExecutor (default), PooledWorkerExecutor (pool), QuickJSExecutor (inline)
+src/policy.ts                      allowlist, aprobación, validación, presupuesto, auditoría
+src/runner.ts                      entrada para plugins
+src/mcp.ts                         adaptador MCP: registro directo de code
+src/discovery.ts                   search_tools + execute, ranking léxico
+src/sandbox/helpers.js             helpers del sandbox (JS puro)
+src/recipes.ts                     workflows parametrizados
+src/vendor/                        código MIT copiado de cloudflare/agents
+snippets/ptc_helpers.py            helpers para Claude Programmatic Tool Calling
+catalog/patterns.json              índice de patrones por tarea
+examples/  tests/  bench/
+```
+
+Cómo ampliar: agrega un helper en `src/sandbox/helpers.js` (sin imports ni timers) o una recipe en `src/recipes.ts` (valida identificadores e incrusta parámetros con `JSON.stringify`). Después agrega una prueba y una entrada en `catalog/patterns.json`.
+
+Documentos: [RESEARCH.md](RESEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [Revisión del PR #2](docs/PR2-READINESS.md) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). El código propio se distribuye bajo [MIT](LICENSE), copyright © 2026 Felipe González, según la decisión del dueño registrada en [SECURITY.md](SECURITY.md).
+
+## Historial reciente
 
 <!-- AUTO:RECENT_MERGES:START -->
 | Commit | Date | Summary |
 | --- | --- | --- |
+| `eabe34c` | 2026-12-13 | fix(ci): reconcile main with the npm library and verify worker outcomes |
+| `64492f8` | 2026-11-26 | Merge pull request #7 from fegome90-cmd/chore/readme-auto-sync-pr |
 | `bf5057d` | 2026-11-26 | Merge pull request #6 from fegome90-cmd/docs/beautify-readme-auto-sync |
+| `e0ff96b` | 2026-11-26 | Merge pull request #5 from fegome90-cmd/tester |
+| `ab09eee` | 2026-11-26 | Merge pull request #3 from fegome90-cmd/main |
 <!-- AUTO:RECENT_MERGES:END -->
-
----
-
-## Auto-Sync Workflow
-
-This repository keeps `README.md` and `assets/readme/status-badge.svg` synchronized with protected `main` automatically via `.github/workflows/update-readme.yml` and `scripts/update-readme.mjs`:
-
-1. Every push to `main` (including PR merges) or manual `workflow_dispatch` runs `node scripts/update-readme.mjs` with `fetch-depth: 0` (skipping commits authored by `github-actions[bot]` or carrying the `Auto-Sync: readme` trailer).
-2. The script deterministically refreshes `AUTO:STATUS`, `AUTO:MODULES`, `AUTO:BENCHMARKS`, `AUTO:RECENT_MERGES`, and `AUTO:SVG_STATUS` from live repository files and non-sync git history so sync merges converge to a fixed point.
-3. If `README.md` or `assets/readme/status-badge.svg` changed, the workflow force-pushes branch `docs/sync-readme` and opens or updates a PR targeting `main` using `secrets.README_SYNC_TOKEN` (required so the PR passes the repository ruleset and triggers the `Bootstrap` CI checks).

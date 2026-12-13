@@ -1,3 +1,5 @@
 [codespell]
-skip = .git,.venv,node_modules,dist,archive,__pycache__,*.lock,pnpm-lock.yaml,*.svg,tools/agent-docs-kit
-ignore-words-list = argumentos,comando,constitucion,controles,falso,fase,hagas,historial,posible,requiere
+# Dependencias, lockfiles, worktrees y la propia whitelist.
+skip = .git,.venv,node_modules,dist,archive,__pycache__,*.lock,package-lock.json,*/package-lock.json,*.svg,config/codespell-ignore.txt,*/config/codespell-ignore.txt,worktrees/*,*/worktrees/*,.worktrees/*,*/.worktrees/*
+# Única fuente de palabras españolas permitidas (una por línea).
+ignore-words = config/codespell-ignore.txt

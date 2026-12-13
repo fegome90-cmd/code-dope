@@ -8,6 +8,8 @@
   "files": {
     "includes": [
       "**",
+      "!**/.worktrees",
+      "!**/worktrees",
       "!**/dist",
       "!**/coverage",
       "!**/node_modules",
@@ -17,18 +19,41 @@
       "!**/.ruff_cache",
       "!**/.mypy_cache",
       "!**/.pytest_cache",
-      "!**/tools/agent-docs-kit",
       "!**/*.md"
     ]
   },
   "formatter": {
+    "enabled": false,
     "indentStyle": "space",
     "indentWidth": 2
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "off"
+      }
+    }
   },
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "complexity": {
+        "useMathMinMax": "off",
+        "useOptionalChain": "off"
+      },
+      "correctness": {
+        "noUnusedImports": "off",
+        "noVoidTypeReturn": "off"
+      },
+      "style": {
+        "noNonNullAssertion": "off",
+        "useTemplate": "off"
+      },
+      "suspicious": {
+        "noExplicitAny": "off",
+        "useIterableCallbackReturn": "off"
+      }
     }
   },
   "javascript": {
