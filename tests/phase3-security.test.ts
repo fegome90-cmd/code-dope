@@ -4,17 +4,19 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+// Exercise the public package built by the test runner. Worker startup is part
+// of the deadline, so spawned threads must load the same JS as consumers.
 import {
   QuickJSExecutor,
   WorkerExecutor,
   PooledWorkerExecutor,
   withPolicy,
   createAuditLog,
-} from "../src/index.ts";
+} from "code-dope";
 import {
   createCodeModeMcpServer,
   createSearchExecuteMcpServer,
-} from "../src/mcp.ts";
+} from "code-dope/mcp";
 
 // Written blind from the Phase 3 contract. This file is the first concatenable
 // part of tests/phase3-security.test.ts. M2 contains no imports.

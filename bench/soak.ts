@@ -3,6 +3,7 @@
  * Run from bench/soak.ts with Node's TypeScript support. Stdout is one JSON object;
  * redirect it to a scratch file before publishing a completed bench/SOAK.json.
  */
+import { isGuestTimeout } from "./soak-outcome.ts";
 import { release } from "node:os";
 import { performance } from "node:perf_hooks";
 import { PooledWorkerExecutor } from "../src/index.ts";
@@ -87,7 +88,7 @@ function matchesExpected(kind: Kind, result: Awaited<ReturnType<PooledWorkerExec
   if (kind === "ok") return !result.error && result.result === 42;
   if (!result.error) return false;
   if (kind === "throw") return result.error.includes(THROW_MESSAGE);
-  return /\b(?:timed\s+out|timeout|interrupted)\b/i.test(result.error);
+  return isGuestTimeout(result.error, TIMEOUT_MS);
 }
 
 function trends(windows: WindowSample[]) {
@@ -256,7 +257,7 @@ try {
       percentile: "nearest rank within each window, across all execution kinds",
       latency: "Wall time around execute(), including worker readiness and pool overhead; no extra warm-up executions",
       memory: "RSS covers the process including workers; heapUsed and heapTotal cover the calling parent thread",
-      outcomes: "OK/throw/timeout count expected matching results; all other returned results and rejections count as unexpected",
+      outcomes: "OK/throw/timeout count expected matching results (startup and watchdog failures never match); all other returned results and rejections count as unexpected",
       errorSamples: `The first ${MAX_ERROR_SAMPLES} unexpected outcomes per configuration are retained; total and omitted counts remain explicit`,
       configurationOrder: "Sequential in the same parent process; trends compare the first and last completed windows within each configuration",
       recycling: "Errors recycle workers, so this workload may not reach maxUses; it measures sustained mixed-load stability",
