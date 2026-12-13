@@ -8,7 +8,7 @@
 | `tester` | Validar el candidato integrado | PR desde `developer` |
 | `main` | Conservar la versión estable | PR desde `tester` y autorización del mantenedor |
 
-El bootstrap #1 y el arreglo del escáner #4 ya están integrados; las ramas permanentes quedaron sincronizadas tras #5. El PR #2 apunta a `developer`. No se promociona ningún cambio automáticamente.
+En una reconciliación de ramas permanentes usa un commit de merge que conserve ambos padres. Un squash pierde la ascendencia y puede reabrir los mismos conflictos en la promoción siguiente. No se promociona ningún cambio automáticamente.
 
 ## Commits
 
