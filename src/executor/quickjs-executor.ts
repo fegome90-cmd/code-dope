@@ -54,7 +54,7 @@ function discardModule(m: QuickJSWASMModule): void {
 }
 
 export interface QuickJSExecutorOptions {
-  /** Wall-clock limit for the whole execution, including waits on tools. Default 30_000. */
+  /** Wall-clock limit from first evaluation, including preludes and tool waits. Default 30_000. */
   timeoutMs?: number;
   /** QuickJS heap limit in bytes. Default 32 MiB. */
   memoryLimitBytes?: number;
@@ -209,8 +209,6 @@ export class QuickJSExecutor implements Executor {
     const runtime = QuickJS.newRuntime();
     runtime.setMemoryLimit(this.#o.memoryLimitBytes);
     runtime.setMaxStackSize(this.#o.maxStackBytes);
-    const deadline = Date.now() + this.#o.timeoutMs;
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
     const vm = runtime.newContext();
 
     let disposed = false;
@@ -405,6 +403,11 @@ export class QuickJSExecutor implements Executor {
         }
         r.value.dispose();
       };
+      // Runtime, context and bridge allocation run no guest code. Charge every
+      // evaluation (including setup and caller preludes) and all tool waits.
+      // The parent worker watchdog still covers allocation and dispatch.
+      const deadline = Date.now() + this.#o.timeoutMs;
+      runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
       evalPrelude(setup);
 
       const jsonHandle = vm.getProp(vm.global, "JSON");

@@ -4,6 +4,10 @@ import { type Fns } from "./worker-bridge.ts";
 export interface PooledWorkerExecutorOptions extends WorkerExecutorOptions {
     /** Maximum number of workers (= concurrent executions). Extra executions queue FIFO. Default 2. */
     size?: number;
+    /** Waiting jobs beyond active workers. Omit for an unlimited queue, 0 to reject contention. */
+    maxQueue?: number;
+    /** Deadline from worker creation to readiness, including WASM warmup. Default 5_000. */
+    startupTimeoutMs?: number;
     /** Successful executions per worker before it is recycled. Default 100. */
     maxUses?: number;
     /** Idle workers are terminated after this many ms (0 = never). Default 30_000. */

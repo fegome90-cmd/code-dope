@@ -171,8 +171,6 @@ export class QuickJSExecutor {
         const runtime = QuickJS.newRuntime();
         runtime.setMemoryLimit(this.#o.memoryLimitBytes);
         runtime.setMaxStackSize(this.#o.maxStackBytes);
-        const deadline = Date.now() + this.#o.timeoutMs;
-        runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
         const vm = runtime.newContext();
         let disposed = false;
         const pending = new Set();
@@ -386,6 +384,11 @@ export class QuickJSExecutor {
                 }
                 r.value.dispose();
             };
+            // Runtime, context and bridge allocation run no guest code. Charge every
+            // evaluation (including setup and caller preludes) and all tool waits.
+            // The parent worker watchdog still covers allocation and dispatch.
+            const deadline = Date.now() + this.#o.timeoutMs;
+            runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
             evalPrelude(setup);
             const jsonHandle = vm.getProp(vm.global, "JSON");
             try {

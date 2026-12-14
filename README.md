@@ -17,8 +17,8 @@ Para buscar un patrón según la tarea, ver **[`catalog/patterns.json`](catalog/
 | --- | --- |
 | Package version | `v0.1.0` |
 | Node.js Target | `>=22.18 (.node-version: 24)` |
-| Files | 20 src · 5 examples/snippets · 17 test files · 15 scripts |
-| Last non-sync commit | `eabe34c` (2026-12-13) |
+| Files | 20 src · 5 examples/snippets · 19 test files · 15 scripts |
+| Last non-sync commit | `f7894ab` (2026-12-13) |
 | Core Library | Included in this tree |
 <!-- AUTO:STATUS:END -->
 
@@ -160,7 +160,18 @@ Los umbrales son RSS > 1,5× o p95 > 2×. El primer intento terminó con exit 13
 
 La revisión del PR añadió [trazas de ciclo de vida acotadas](bench/POOL-LIFECYCLE.json), reproducibles con `node bench/pool-lifecycle.ts`: reciclaje normal, error recuperable, timeout sintético, fallo de arranque y cierre de un slot reservado. No es otra corrida del soak ni una corrección demostrada del fallo nativo. El pool continúa opt-in. Un fallo de warmup sólo se reintenta por demanda encolada; no crea una cadena de reemplazos ociosos. `close()` espera también los workers reciclados cuya terminación sigue pendiente, y todos sus callers esperan la misma limpieza.
 
+### Piloto de Pool con MCP
+
+`npm run example:mcp -- orders pool` ejecuta un cliente y un servidor local por stdio con datos sintéticos. Para probar el segundo conjunto usa `npm run example:mcp -- tickets pool`. El servidor corre en otro proceso. Si termina inesperadamente, revisa el resultado de cualquier escritura antes de reintentar. Para volver al modo de un worker por ejecución usa `worker` en lugar de `pool` o quita el último argumento.
+
+- El piloto reserva dos workers, admite hasta ocho trabajos en espera y recicla cada worker tras 100 usos o el primer error. El exceso recibe `Executor pool queue is full` antes de llamar herramientas.
+- En la API configura `isolation: "pool"` y pasa los límites en `executor` del runner o `executorOptions` de MCP. Sin `maxQueue` la cola sigue sin límite por compatibilidad. Con `maxQueue: 0` sólo se admiten trabajos con capacidad inmediata.
+- Cada worker tiene hasta `startupTimeoutMs` (5 000 ms por defecto) para quedar listo. Al enviar el trabajo empieza el watchdog de `timeoutMs + killGraceMs`. El reloj interno de QuickJS empieza al evaluar el primer script, antes de los preludios del consumidor, e incluye las esperas de herramientas. El watchdog externo cubre también la construcción del contexto. La espera en cola queda fuera de ambos plazos. Un arranque fallido termina ese intento sin repetir la solicitud.
+- Detén el piloto si hay fallos del proceso, respuestas inesperadas o alertas de tendencia. Conserva los registros y cierra el runner o servidor. La opción predeterminada de la biblioteca sigue siendo `worker`.
+
 ### Verificación del informe del pool
+
+Ejecuta `npm run check:dist` antes de medir. El benchmark usa el paquete compilado. `node bench/pool-reuse.ts` verifica por separado 100 y 1 000 usos consecutivos, ausencia de estado global compartido y reemplazo al llegar al límite. El flujo **Pool verification** guarda el informe y el avance de cada ventana, incluso si la prueba termina con error.
 
 El benchmark informativo conserva su código de salida. Para comprobar una corrida nueva, guarda su salida y exige que ambos comandos terminen correctamente.
 
@@ -174,6 +185,10 @@ Sin el último argumento, el verificador exige 5 000 ejecuciones por configuraci
 ### Resultados parciales y helpers
 
 `guardedBulkUpdate` distingue `applied`, `stopped` y `pending`. `stopped` identifica el objetivo que falló y conserva `outcome: "unknown"` ante timeout; `pending` contiene sólo los objetivos que nunca se intentaron. No reintentes el objetivo detenido sin reconciliar su efecto. `helpers.retry` y el snippet Python nunca reintentan una denegación de policy, incluso con un predicado personalizado. `helpers.batch` exige un tamaño entero positivo y `countBy` conserva claves como `constructor` y `__proto__`.
+
+## Actualización del README
+
+En `main`, **Update README** genera el resumen y la insignia. Con `README_SYNC_TOKEN` puede abrir el PR de sincronización. Si falta la credencial y hay cambios, guarda el parche en el artefacto `readme-sync` durante 14 días, avisa y deja la rama intacta. Para revisarlo sobre la revisión de origen usa `git apply --check readme-sync.patch`.
 
 ## Estructura
 
@@ -209,9 +224,9 @@ Documentos: [RESEARCH.md](RESEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · 
 <!-- AUTO:RECENT_MERGES:START -->
 | Commit | Date | Summary |
 | --- | --- | --- |
+| `f7894ab` | 2026-12-13 | Merge pull request #19 from fegome90-cmd/tester |
+| `b4a8524` | 2026-12-13 | Merge pull request #18 from fegome90-cmd/developer |
+| `2170a93` | 2026-12-13 | Merge pull request #17 from fegome90-cmd/fix/reconcile-ci-worker-stability |
 | `eabe34c` | 2026-12-13 | fix(ci): reconcile main with the npm library and verify worker outcomes |
-| `64492f8` | 2026-11-26 | Merge pull request #7 from fegome90-cmd/chore/readme-auto-sync-pr |
-| `bf5057d` | 2026-11-26 | Merge pull request #6 from fegome90-cmd/docs/beautify-readme-auto-sync |
-| `e0ff96b` | 2026-11-26 | Merge pull request #5 from fegome90-cmd/tester |
-| `ab09eee` | 2026-11-26 | Merge pull request #3 from fegome90-cmd/main |
+| `ecb5030` | 2026-11-28 | Merge pull request #10 from fegome90-cmd/developer |
 <!-- AUTO:RECENT_MERGES:END -->

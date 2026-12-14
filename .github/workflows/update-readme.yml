@@ -44,9 +44,12 @@ jobs:
           node-version: ${{ steps.node_ver.outputs.version }}
 
       - name: Sync README and status SVG
-        run: node scripts/update-readme.mjs
+        run: |
+          node scripts/update-readme.mjs
+          node scripts/update-readme.mjs --check
 
       - name: Open or update sync PR if managed files changed
+        id: sync
         env:
           GH_TOKEN: ${{ secrets.README_SYNC_TOKEN }}
         run: |
@@ -56,10 +59,11 @@ jobs:
           fi
 
           if [ -z "${GH_TOKEN}" ]; then
-            echo "::error::README_SYNC_TOKEN secret is not configured. Add a fine-grained PAT or GitHub App" \
-              "token with Contents (Read and write) and Pull requests (Read and write) so the sync PR can" \
-              "be opened and trigger Bootstrap CI checks."
-            exit 1
+            git diff --binary -- README.md assets/readme/status-badge.svg > "$RUNNER_TEMP/readme-sync.patch"
+            echo 'patch=true' >> "$GITHUB_OUTPUT"
+            echo "::warning::README_SYNC_TOKEN absent. Download readme-sync to review the changes. No sync PR was opened."
+            echo 'README synchronization is read-only. The readme-sync artifact contains the patch for this commit.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
 
           git checkout -B docs/sync-readme
@@ -86,3 +90,12 @@ jobs:
           else
             echo "Updated existing sync PR #${PR_NUM}."
           fi
+
+      - name: Preserve the generated patch when PR credentials are unavailable
+        if: steps.sync.outputs.patch == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: readme-sync
+          path: ${{ runner.temp }}/readme-sync.patch
+          if-no-files-found: error
+          retention-days: 14

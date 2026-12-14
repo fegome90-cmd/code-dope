@@ -6,7 +6,7 @@
 import { isGuestTimeout } from "./soak-outcome.ts";
 import { release } from "node:os";
 import { performance } from "node:perf_hooks";
-import { PooledWorkerExecutor } from "../src/index.ts";
+import { PooledWorkerExecutor } from "code-dope";
 
 const DEFAULT_RUNS = 5_000;
 const WINDOW_RUNS = 500;

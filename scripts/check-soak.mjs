@@ -40,6 +40,19 @@ export function checkSoak(report, runs = 5_000) {
     }
     assert.equal(c.trend.evaluated, runs > 500);
     assert.deepEqual(c.trend.alerts, []);
+    if (runs > 500) {
+      const first = c.windows[0];
+      const last = c.windows.at(-1);
+      for (const window of c.windows) {
+        assert.ok(Number.isSafeInteger(window.memory.rssBytes) && window.memory.rssBytes > 0);
+        assert.ok(Number.isFinite(window.latencyMs.p95) && window.latencyMs.p95 > 0);
+      }
+      const rss = last.memory.rssBytes / first.memory.rssBytes;
+      const latencyP95 = last.latencyMs.p95 / first.latencyMs.p95;
+      assert.deepEqual(c.trend.thresholds, { rss: 1.5, latencyP95: 2 });
+      assert.deepEqual(c.trend.finalOverInitial, { rss, latencyP95 });
+      assert.ok(rss <= 1.5 && latencyP95 <= 2, "Measured trend exceeds pool thresholds");
+    }
   }
 }
 
