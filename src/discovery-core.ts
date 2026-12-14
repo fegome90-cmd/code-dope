@@ -42,6 +42,8 @@ export function searchTools(catalog: ToolEntry[], query: string, limit = 5): Too
 // Check nested schemas (including local reference targets) without following cycles.
 function unsafeOutput(root: JSONSchema7): boolean {
   const pending = new Set<object>([root]);
+  // Follow only schema edges used by the renderer, never arbitrary annotation data.
+  const edges = new Set(["properties", "additionalProperties", "items", "prefixItems", "anyOf", "oneOf", "allOf"]);
   let remaining = 50_000;
   // A map's keys are user-defined names, not schema keywords.
   function scanChildren(node: object, nameMap: boolean): boolean {
@@ -51,9 +53,10 @@ function unsafeOutput(root: JSONSchema7): boolean {
       if (!field) continue;
       // Accessors may return different values on the generator's second read.
       if (field.get) return true;
+      if (!nameMap && !edges.has(key)) continue;
       const child: unknown = field.value;
       if (!child || typeof child !== "object") continue;
-      if (!nameMap && (key === "properties" || key === "definitions" || key === "$defs" || key === "patternProperties")) {
+      if (!nameMap && (key === "properties" || Array.isArray(child))) {
         if (scanChildren(child, true)) return true;
       } else {
         pending.add(child);
@@ -62,6 +65,23 @@ function unsafeOutput(root: JSONSchema7): boolean {
     return false;
   }
   for (const node of pending) {
+    // A local pointer can make an otherwise unused value a schema.
+    const ref = (node as JSONSchema7).$ref;
+    if (typeof ref === "string" && ref) {
+      if (!ref.startsWith("#/")) continue;
+      remaining -= ref.length;
+      if (remaining < 0) return true;
+      let target: unknown = root;
+      for (const part of ref.slice(2).split("/")) {
+        const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
+        if (!target || typeof target !== "object") break;
+        const field = Object.getOwnPropertyDescriptor(target, key);
+        if (field?.get) return true;
+        target = field?.value;
+      }
+      if (target && typeof target === "object" && !Array.isArray(target)) pending.add(target);
+      continue;
+    }
     const { properties, additionalProperties } = node as JSONSchema7;
     if (properties && additionalProperties && additionalProperties !== true) {
       for (const key in properties) if (Object.hasOwn(properties, key)) return true;

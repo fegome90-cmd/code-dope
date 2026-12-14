@@ -29,6 +29,8 @@ export function searchTools(catalog, query, limit = 5) {
 // Check nested schemas (including local reference targets) without following cycles.
 function unsafeOutput(root) {
     const pending = new Set([root]);
+    // Follow only schema edges used by the renderer, never arbitrary annotation data.
+    const edges = new Set(["properties", "additionalProperties", "items", "prefixItems", "anyOf", "oneOf", "allOf"]);
     let remaining = 50_000;
     // A map's keys are user-defined names, not schema keywords.
     function scanChildren(node, nameMap) {
@@ -41,10 +43,12 @@ function unsafeOutput(root) {
             // Accessors may return different values on the generator's second read.
             if (field.get)
                 return true;
+            if (!nameMap && !edges.has(key))
+                continue;
             const child = field.value;
             if (!child || typeof child !== "object")
                 continue;
-            if (!nameMap && (key === "properties" || key === "definitions" || key === "$defs" || key === "patternProperties")) {
+            if (!nameMap && (key === "properties" || Array.isArray(child))) {
                 if (scanChildren(child, true))
                     return true;
             }
@@ -55,6 +59,28 @@ function unsafeOutput(root) {
         return false;
     }
     for (const node of pending) {
+        // A local pointer can make an otherwise unused value a schema.
+        const ref = node.$ref;
+        if (typeof ref === "string" && ref) {
+            if (!ref.startsWith("#/"))
+                continue;
+            remaining -= ref.length;
+            if (remaining < 0)
+                return true;
+            let target = root;
+            for (const part of ref.slice(2).split("/")) {
+                const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
+                if (!target || typeof target !== "object")
+                    break;
+                const field = Object.getOwnPropertyDescriptor(target, key);
+                if (field?.get)
+                    return true;
+                target = field?.value;
+            }
+            if (target && typeof target === "object" && !Array.isArray(target))
+                pending.add(target);
+            continue;
+        }
         const { properties, additionalProperties } = node;
         if (properties && additionalProperties && additionalProperties !== true) {
             for (const key in properties)

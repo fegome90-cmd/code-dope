@@ -64,6 +64,25 @@ test("colliding methods keep distinct outputs and exact names after filtering", 
 for (const [name, sibling] of [["lookup", "other"], ["get-id", "get_id"]]) {
   const inputSchema = { type: "object", properties: { id: { type: "string" } }, required: ["id"] };
   const mixed = { ...zone, additionalProperties: { type: "number" } };
+  test(`${name}: annotation data is not a schema unless referenced`, (t) => {
+    const dictionary = {
+      type: "object", additionalProperties: { type: "number" },
+      examples: [{ properties: { x: 1 }, additionalProperties: 42 }],
+    };
+    const annotated = { ...zone, examples: [mixed], default: mixed, $defs: { unused: mixed } };
+    const tools = [
+      { name, outputSchema: dictionary },
+      { name: sibling, outputSchema: annotated },
+      { name: "linked", outputSchema: { $ref: "#/examples/0", examples: [mixed] } },
+    ];
+    compile(t, typesFor(tools, undefined, true), `
+      const count: number = (await codemode["${name}"]({})).north;
+      const text: string = (await codemode["${sibling}"]({})).zone;
+      // @ts-expect-error The referenced object actually has a conflicting index.
+      (await codemode.linked({})).zone;
+    `);
+  });
+
   test(`${name}: mixed index signatures fall back even inside arrays`, (t) => {
     const tools = [
       { name, inputSchema, outputSchema: mixed },
