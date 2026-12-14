@@ -1,6 +1,7 @@
 # Contexto del proyecto. Las normas operativas viven en AGENTS.md y CONTRIBUTING.md.
 status: closed
-intent: Implementar y verificar la integración selectiva de Pi en la rama local feat/pi-selective-integration mediante Orchestrator R1 y workers Astra 6.3 de esfuerzo medio.
+intent: Implementar y verificar la integración selectiva de Pi en la rama local
+  feat/pi-selective-integration mediante Orchestrator R1 y workers Astra 6.3 de esfuerzo medio.
 done_when:
   - U0 concilia los registros de escritura en el consumidor sin repetir efectos y U1 recupera la inicialización fallida sin repetir el programa.
   - U2 limita workers vivos por instancia hasta exit y U3 ofrece tipos de salida explícitos sin cambiar los contratos predeterminados.
@@ -8,7 +9,8 @@ done_when:
   - Las pruebas de cada unidad y la verificación integrada de fuentes, distribución y consumidor respaldan los resultados declarados.
 not_doing:
   - Modificar el checkout original, sus cambios o su ancla, publicar, hacer push, abrir PR, fusionar o desplegar.
-  - Incorporar Pi como dependencia productiva, modificar vendor, debilitar controles o pruebas protegidas, habilitar el pool por defecto o declarar resuelta la salida 139.
+  - Incorporar Pi como dependencia productiva, modificar vendor, debilitar controles o pruebas protegidas,
+    habilitar el pool por defecto o declarar resuelta la salida 139.
   - Reintentar escrituras inciertas, utilizar credenciales o datos reales, o promover los experimentos a la API de producción.
 schema_version: 1
 project: code-dope
