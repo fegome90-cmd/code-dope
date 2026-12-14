@@ -32,12 +32,24 @@ npm run example:mcp -- tickets
 
 Los ejemplos usan datos sintéticos. El plugin selecciona 10 notas y después archiva 5 de 6 notas fijadas. La política deniega el cambio de `n-1`. El cliente MCP arranca un servidor local por stdio y llama a `code`. El primer ejemplo devuelve 15 pedidos pendientes y el segundo, 17 tickets abiertos. Para verificar también la compilación, los tipos y el consumo del paquete instalado, ejecuta `npm run test:all`.
 
-### Instalar en otro proyecto
+### Instalar un servidor local para agentes
 
-Este comando fija el commit de la [promoción a `main`](https://github.com/fegome90-cmd/code-dope/commit/f7894abd69a413e3166d1d44d293af2cc4916fdb). El repositorio incluye JavaScript y declaraciones TypeScript en `dist/`. La instalación del paquete no requiere compilar las fuentes.
+Desde la raíz del clon, con Node 24 y npm 11, crea una carpeta nueva junto al repositorio. El instalador usa [Better-T-Stack](https://better-t-stack.dev/docs/cli), empaqueta la copia local y comprueba una llamada MCP por stdio. No requiere instalar las dependencias de desarrollo del clon.
 
 ```bash
-npm install 'git+https://github.com/fegome90-cmd/code-dope.git#f7894abd69a413e3166d1d44d293af2cc4916fdb'
+npm run agent:init -- ../code-dope-agent
+cd ../code-dope-agent
+npm run --silent config -- codex
+```
+
+El servidor ofrece acceso de lectura al catálogo de patrones. La configuración se imprime para revisión. [Diagnóstico, conexión con Codex, Claude Code u OpenCode v2 y retirada](docs/agente-local.md).
+
+### Instalar en otro proyecto
+
+Este comando fija el commit de la [promoción a `main`](https://github.com/fegome90-cmd/code-dope/commit/13650b7f52b1653b277ffe93049de54c06239bdd). El repositorio incluye JavaScript y declaraciones TypeScript en `dist/`. La instalación del paquete no requiere compilar las fuentes.
+
+```bash
+npm install 'git+https://github.com/fegome90-cmd/code-dope.git#13650b7f52b1653b277ffe93049de54c06239bdd'
 ```
 
 Si importas `code-dope/mcp`, instala también sus dependencias opcionales.
