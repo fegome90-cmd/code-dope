@@ -37,7 +37,7 @@ pero no se valida el esquema completo ni el valor en tiempo de ejecución.
 
 Si falla la lectura o la conversión de la salida, se conserva el tipo de
 entrada y solo esa salida pasa a `unknown`. Si `$ref` es una propiedad
-heredada o un accesor, la salida pasa a `unknown` sin invocar el getter.
+heredada o tiene un getter, la salida pasa a `unknown` sin invocarlo.
 Las referencias locales declaradas como datos propios siguen funcionando.
 También se usa `unknown` cuando
 un objeto, incluso anidado, combina campos declarados con un esquema en
