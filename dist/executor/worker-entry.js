@@ -66,6 +66,8 @@ if (init.mode === "once") {
     port.postMessage({ type: "done", result });
 }
 else {
-    const warm = await executor.execute("async () => 0", []); // load + compile the WASM module before taking jobs
+    // Warm the same WASM module, without borrowing a short guest deadline.
+    const warmup = new QuickJSExecutor({ ...init.options, timeoutMs: init.startupTimeoutMs });
+    const warm = await warmup.execute("async () => 0", []);
     port.postMessage(warm.error ? { type: "failed", error: warm.error } : { type: "ready" });
 }

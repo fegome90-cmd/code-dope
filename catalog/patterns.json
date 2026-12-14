@@ -13,8 +13,8 @@
       ],
       "source": "src/mcp.ts#createCodeModeMcpServer",
       "deps": [
-        "@cloudflare/codemode/mcp",
         "@modelcontextprotocol/sdk",
+        "zod",
         "quickjs-emscripten"
       ],
       "env": [
@@ -22,7 +22,7 @@
       ],
       "permissions": "policy.read/write lists; writes need approve()",
       "test": "tests/mcp.test.ts",
-      "provenance": "codeMcpServer reused from @cloudflare/codemode 0.5.6 (MIT); executor+policy own code"
+      "provenance": "Direct registration with the MCP SDK. Result handling adapted from Cloudflare (MIT). See THIRD_PARTY_NOTICES.md."
     },
     {
       "id": "search-execute-server",
@@ -36,6 +36,7 @@
       "source": "src/discovery.ts#createSearchExecuteMcpServer",
       "deps": [
         "@modelcontextprotocol/sdk",
+        "zod",
         "quickjs-emscripten"
       ],
       "env": [
@@ -53,7 +54,7 @@
         "selective schema fetch",
         "types for a subset of tools"
       ],
-      "source": "src/discovery.ts#searchTools,typesFor",
+      "source": "src/discovery-core.ts#searchTools,typesFor",
       "deps": [],
       "env": [
         "any JS"
@@ -207,7 +208,7 @@
         "any Code Mode sandbox"
       ],
       "permissions": "none",
-      "test": "none (trivial)",
+      "test": "tests/pr2-contracts.test.ts",
       "provenance": "own code"
     },
     {

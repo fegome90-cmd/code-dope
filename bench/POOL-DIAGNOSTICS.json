@@ -1,0 +1,189 @@
+{
+  "scope": "Local diagnostic runs, not acceptance of the final build. The original native crash remains in SOAK.json. Each attempt kept the 75 ms guest deadline.",
+  "base": "2170a9311e17e6b7fd74246ed4aeb42f09e23f5c",
+  "attempts": [
+    {
+      "stage": "Baseline, TypeScript",
+      "started": "2026-12-13T23:54:42.841Z",
+      "node": "v24.24.0",
+      "status": "completed_with_unexpected_outcomes",
+      "configurations": [
+        {
+          "maxUses": 100,
+          "completedExecutions": 500,
+          "outcomes": {
+            "ok": 447,
+            "throw": 25,
+            "timeout": 25,
+            "unexpected": 3
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Execution timed out after 75ms (worker terminated)": 1,
+            "Returned error: Sandbox worker failed to start: Prelude failed: interrupted": 2
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": null,
+            "latencyP95": null
+          }
+        },
+        {
+          "maxUses": 1000,
+          "completedExecutions": 500,
+          "outcomes": {
+            "ok": 436,
+            "throw": 25,
+            "timeout": 25,
+            "unexpected": 14
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Sandbox worker failed to start: Prelude failed: interrupted": 8,
+            "Returned error: Prelude failed: interrupted": 4,
+            "Returned error: Execution timed out after 75ms (worker terminated)": 2
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": null,
+            "latencyP95": null
+          }
+        }
+      ]
+    },
+    {
+      "stage": "Separate startup deadline, TypeScript",
+      "started": "2026-12-13T23:56:52.689Z",
+      "node": "v24.24.0",
+      "status": "completed",
+      "configurations": [
+        {
+          "maxUses": 100,
+          "completedExecutions": 500,
+          "outcomes": {
+            "ok": 450,
+            "throw": 25,
+            "timeout": 25,
+            "unexpected": 0
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {},
+          "omitted": 0,
+          "trend": {
+            "rss": null,
+            "latencyP95": null
+          }
+        },
+        {
+          "maxUses": 1000,
+          "completedExecutions": 500,
+          "outcomes": {
+            "ok": 450,
+            "throw": 25,
+            "timeout": 25,
+            "unexpected": 0
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {},
+          "omitted": 0,
+          "trend": {
+            "rss": null,
+            "latencyP95": null
+          }
+        }
+      ]
+    },
+    {
+      "stage": "Separate startup deadline, compiled JS, before the context timing fix",
+      "started": "2026-12-13T23:57:35.393Z",
+      "node": "v24.24.0",
+      "status": "completed_with_unexpected_outcomes",
+      "configurations": [
+        {
+          "maxUses": 100,
+          "completedExecutions": 5000,
+          "outcomes": {
+            "ok": 4497,
+            "throw": 250,
+            "timeout": 250,
+            "unexpected": 3
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Prelude failed: interrupted": 3
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": 1.0691511510320624,
+            "latencyP95": 1.5608612593422881
+          }
+        },
+        {
+          "maxUses": 1000,
+          "completedExecutions": 5000,
+          "outcomes": {
+            "ok": 4487,
+            "throw": 249,
+            "timeout": 249,
+            "unexpected": 15
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Prelude failed: interrupted": 15
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": 1.0096489253966467,
+            "latencyP95": 0.6004100893066565
+          }
+        }
+      ]
+    },
+    {
+      "stage": "dc1f247, compiled JS, before excluding internal bridge setup from guest time",
+      "started": "2026-12-14T00:07:21.210Z",
+      "node": "v24.24.0",
+      "status": "completed_with_unexpected_outcomes",
+      "configurations": [
+        {
+          "maxUses": 100,
+          "completedExecutions": 5000,
+          "outcomes": {
+            "ok": 4498,
+            "throw": 250,
+            "timeout": 250,
+            "unexpected": 2
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Prelude failed: interrupted": 2
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": 1.080683854119219,
+            "latencyP95": 0.7324926978699152
+          }
+        },
+        {
+          "maxUses": 1000,
+          "completedExecutions": 5000,
+          "outcomes": {
+            "ok": 4498,
+            "throw": 250,
+            "timeout": 249,
+            "unexpected": 3
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Prelude failed: interrupted": 3
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": 0.9847989170285972,
+            "latencyP95": 1.687103212363427
+          }
+        }
+      ]
+    }
+  ]
+}

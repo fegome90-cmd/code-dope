@@ -11,7 +11,7 @@ import type { ExecuteResult } from "../types.ts";
 import { QuickJSExecutor, type QuickJSExecutorOptions } from "./quickjs-executor.ts";
 import type { ProviderSpec, ReplyMsg } from "./worker-bridge.ts";
 
-interface Init { mode: "once" | "pool"; options: QuickJSExecutorOptions; code?: string; providers?: ProviderSpec[] }
+interface Init { startupTimeoutMs?: number; mode: "once" | "pool"; options: QuickJSExecutorOptions; code?: string; providers?: ProviderSpec[] }
 interface JobMsg { type: "job"; job: number; code: string; providers: ProviderSpec[] }
 interface ShutdownMsg { type: "shutdown" }
 
@@ -74,6 +74,8 @@ if (init.mode === "once") {
   const result = await run(0, init.code!, init.providers!);
   port.postMessage({ type: "done", result });
 } else {
-  const warm = await executor.execute("async () => 0", []); // load + compile the WASM module before taking jobs
+  // Warm the same WASM module, without borrowing a short guest deadline.
+  const warmup = new QuickJSExecutor({ ...init.options, timeoutMs: init.startupTimeoutMs });
+  const warm = await warmup.execute("async () => 0", []);
   port.postMessage(warm.error ? { type: "failed", error: warm.error } : { type: "ready" });
 }

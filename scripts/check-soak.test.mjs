@@ -40,6 +40,10 @@ test("reject partial, duplicate, inconsistent and failed runs even with a succes
     (_, c) => { c.windows[0].outcomes.unexpected++; },
     (_, c) => { c.trend.alerts.push({ metric: "rssBytes" }); },
     (_, c) => { c.trend.evaluated = false; },
+    (_, c) => { c.windows[1].latencyMs.p95 = 0; },
+    (_, c) => { c.trend.thresholds.rss = 3; },
+    (_, c) => { c.windows.at(-1).memory.rssBytes = 2 * c.windows[0].memory.rssBytes; c.trend.finalOverInitial.rss = 2; },
+    (_, c) => { c.windows.at(-1).latencyMs.p95 = 3 * c.windows[0].latencyMs.p95; c.trend.finalOverInitial.latencyP95 = 3; },
   ]) {
     const r = structuredClone(historical);
     change(r, r.configurations[1]);
