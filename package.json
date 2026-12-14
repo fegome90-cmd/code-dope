@@ -28,6 +28,7 @@
     "lint": "npm run lint:code && npm run lint:md && npm run lint:spell",
     "check:soak": "node scripts/check-soak.mjs",
     "bench": "node bench/run.ts",
+    "agent:init": "node scripts/setup-agent.mjs",
     "example:plugin": "node examples/plugin-consumer/run.ts",
     "example:mcp": "node examples/mcp-client/run.ts",
     "test:py": "python3 -B -m unittest tests/test_ptc_helpers.py",
