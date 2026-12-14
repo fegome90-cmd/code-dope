@@ -61,6 +61,57 @@ test("colliding methods keep distinct outputs and exact names after filtering", 
   assert.doesNotMatch(visible, /get_id/);
 });
 
+for (const [name, sibling] of [["lookup", "other"], ["get-id", "get_id"]]) {
+  const inputSchema = { type: "object", properties: { id: { type: "string" } }, required: ["id"] };
+  const mixed = { ...zone, additionalProperties: { type: "number" } };
+  test(`${name}: mixed index signatures fall back even inside arrays`, (t) => {
+    const tools = [
+      { name, inputSchema, outputSchema: mixed },
+      { name: sibling, outputSchema: zone },
+      { name: "nested", outputSchema: { type: "array", items: mixed } },
+      { name: "counts", outputSchema: { type: "object", additionalProperties: { type: "number" } } },
+      { name: "keys", outputSchema: {
+        type: "object",
+        properties: { properties: { type: "string" }, additionalProperties: { type: "number" } },
+        required: ["properties", "additionalProperties"],
+      } },
+      { name: "wrapped", outputSchema: { type: "object", properties: { properties: mixed } } },
+    ];
+    compile(t, typesFor(tools, undefined, true), `
+      const result = await codemode["${name}"]({ id: "a" });
+      // @ts-expect-error The index signature would contradict zone.
+      result.zone;
+      // @ts-expect-error The nested result is also unknown.
+      (await codemode.nested({}))[0];
+      const count: number = (await codemode.counts({})).north;
+      const keys = await codemode.keys({});
+      const text: string = keys.properties;
+      const n: number = keys.additionalProperties;
+      // @ts-expect-error A field named properties can itself contain an unsafe schema.
+      (await codemode.wrapped({})).properties;
+      const ok: string = (await codemode["${sibling}"]({})).zone;
+    `);
+  });
+
+  test(`${name}: throwing output access preserves inputs and siblings`, (t) => {
+    const tools = [
+      { name, inputSchema, outputSchema: { get type() { throw Error("unavailable"); } } },
+      { name: sibling, outputSchema: zone },
+    ];
+    assert.equal(typesFor(tools), typesFor([{ name, inputSchema }, { name: sibling }]));
+    compile(t, typesFor(tools, undefined, true), `
+      const result = await codemode["${name}"]({ id: "a" });
+      // @ts-expect-error Output failure must not erase the input type.
+      await codemode["${name}"]({ id: 1 });
+      // @ts-expect-error Unavailable outputs are unknown.
+      result.zone;
+      const ok: string = (await codemode["${sibling}"]({})).zone;
+    `);
+    const broken = { name, inputSchema, get outputSchema() { throw Error("unavailable"); } };
+    assert.equal(typesFor([broken, tools[1]], undefined, true), typesFor([{ name, inputSchema }, tools[1]], undefined, true));
+  });
+}
+
 test("malformed schemas stay unknown without losing bounded recursive siblings", () => {
   const recursive = {
     type: "object",

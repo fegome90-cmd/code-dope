@@ -25,20 +25,69 @@ export function searchTools(catalog, query, limit = 5) {
         .slice(0, limit)
         .map((x) => x.t);
 }
-// Reject malformed containers before the renderer enumerates them as fields.
-// This shallow check is not a JSON Schema validator.
-function outputFor(tool, enabled) {
+// A TS string index also constrains named fields, unlike additionalProperties.
+// Check nested schemas (including local reference targets) without following cycles.
+function unsafeOutput(root) {
+    const pending = new Set([root]);
+    let remaining = 50_000;
+    // A map's keys are user-defined names, not schema keywords.
+    function scanChildren(node, nameMap) {
+        for (const key in node) {
+            if (--remaining < 0)
+                return true;
+            const field = Object.getOwnPropertyDescriptor(node, key);
+            if (!field)
+                continue;
+            // Accessors may return different values on the generator's second read.
+            if (field.get)
+                return true;
+            const child = field.value;
+            if (!child || typeof child !== "object")
+                continue;
+            if (!nameMap && (key === "properties" || key === "definitions" || key === "$defs" || key === "patternProperties")) {
+                if (scanChildren(child, true))
+                    return true;
+            }
+            else {
+                pending.add(child);
+            }
+        }
+        return false;
+    }
+    for (const node of pending) {
+        const { properties, additionalProperties } = node;
+        if (properties && additionalProperties && additionalProperties !== true) {
+            for (const key in properties)
+                if (Object.hasOwn(properties, key))
+                    return true;
+        }
+        if (scanChildren(node, false))
+            return true;
+    }
+    return false;
+}
+function outputFor(tool, enabled, preflight = false) {
     if (enabled !== true)
         return undefined;
-    const schema = tool.outputSchema;
-    if (!schema || typeof schema !== "object" || Array.isArray(schema))
+    try {
+        const schema = tool.outputSchema;
+        if (!schema || typeof schema !== "object" || Array.isArray(schema))
+            return undefined;
+        const { properties, required } = schema;
+        if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties)))
+            return undefined;
+        if (required !== undefined && !Array.isArray(required))
+            return undefined;
+        if (unsafeOutput(schema))
+            return undefined;
+        // The ordinary generator discards both types on a rendering error.
+        if (preflight)
+            jsonSchemaToType(schema, "Output");
+        return schema;
+    }
+    catch {
         return undefined;
-    const { properties, required } = schema;
-    if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties)))
-        return undefined;
-    if (required !== undefined && !Array.isArray(required))
-        return undefined;
-    return schema;
+    }
 }
 /** TypeScript declarations for a subset of tools (Cloudflare generator, vendored). */
 export function typesFor(tools, ambiguous = collisions(tools.map((t) => t.name)), structuredOutputs = false) {
@@ -73,6 +122,6 @@ export function typesFor(tools, ambiguous = collisions(tools.map((t) => t.name))
     return generateTypesFromJsonSchema(Object.fromEntries(tools.map((t) => [t.name, {
             description: t.description,
             inputSchema: (t.inputSchema ?? { type: "object" }),
-            outputSchema: outputFor(t, structuredOutputs),
+            outputSchema: outputFor(t, structuredOutputs, true),
         }])));
 }
