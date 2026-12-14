@@ -19,7 +19,7 @@ import type { ExecuteOptions, ExecuteResult, Executor, ResolvedProvider } from "
 import { WORKER_ENTRY, type WorkerExecutorOptions } from "./worker-executor.ts";
 import { providerSpecs, runCall, toProviders, type CallMsg, type Fns } from "./worker-bridge.ts";
 
-export interface PooledWorkerExecutorOptions extends WorkerExecutorOptions {
+export interface PooledWorkerExecutorOptions extends Omit<WorkerExecutorOptions, "maxLiveWorkers"> {
   /** Maximum number of workers (= concurrent executions). Extra executions queue FIFO. Default 2. */
   size?: number;
   /** Waiting jobs beyond active workers. Omit for an unlimited queue, 0 to reject contention. */
@@ -74,6 +74,9 @@ export class PooledWorkerExecutor implements Executor {
   #closed = false;
 
   constructor(options: PooledWorkerExecutorOptions = {}) {
+    if ("maxLiveWorkers" in options && options.maxLiveWorkers !== undefined) {
+      throw new TypeError("PooledWorkerExecutor: use size instead of maxLiveWorkers");
+    }
     const { size = 2, maxQueue, startupTimeoutMs = 5_000, maxUses = 100, idleMs = 30_000, prewarm = true, workerHeapMb = 128, killGraceMs = 1_000, ...quickjs } = options;
     if (!Number.isInteger(size) || size < 1) throw new Error("PooledWorkerExecutor: size must be an integer >= 1");
     if (!Number.isInteger(maxUses) || maxUses < 1) throw new Error("PooledWorkerExecutor: maxUses must be an integer >= 1");
