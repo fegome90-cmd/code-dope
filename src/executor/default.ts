@@ -17,7 +17,9 @@ export function createDefaultExecutor(isolation: "pool", options?: PooledWorkerE
 export function createDefaultExecutor(isolation: "worker" | undefined, options?: PooledWorkerExecutorOptions & WorkerExecutorOptions): Executor;
 export function createDefaultExecutor(isolation?: Isolation, options?: PooledWorkerExecutorOptions): Executor;
 export function createDefaultExecutor(isolation: Isolation = "worker", options: PooledWorkerExecutorOptions & WorkerExecutorOptions = {}): Executor {
-  const o = { ...options, preludes: [SANDBOX_HELPERS, ...(options.preludes ?? [])] };
+  // Object spread alone would omit inherited or non-enumerable admission limits.
+  const { maxLiveWorkers, preludes, ...rest } = options;
+  const o = { ...rest, maxLiveWorkers, preludes: [SANDBOX_HELPERS, ...(preludes ?? [])] };
   if (isolation === "inline") {
     if (o.maxLiveWorkers !== undefined) throw new TypeError("Inline execution does not support maxLiveWorkers");
     return new QuickJSExecutor(o);

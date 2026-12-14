@@ -36,6 +36,40 @@ test("only exit restores admission, independently per instance; no default cap",
   assert.equal((await run()).result, 2);
 });
 
+for (const shape of ["inherited", "non-enumerable", "enumerable"] as const) {
+  function options() {
+    let reads = 0;
+    const descriptor = { get: () => { reads++; return 1; }, enumerable: shape === "enumerable" };
+    const target = { prewarm: false };
+    if (shape === "inherited") {
+      Object.setPrototypeOf(target, Object.defineProperty({}, "maxLiveWorkers", descriptor));
+    } else {
+      Object.defineProperty(target, "maxLiveWorkers", descriptor);
+    }
+    return { target, reads: () => reads };
+  }
+
+  test(`worker factory reads the limit once and enforces it (${shape})`, async () => {
+    const { target, reads } = options();
+    const executor = createDefaultExecutor("worker", target);
+    let calls = 0;
+    const run = () => executor.execute("async () => await codemode.read({})", { read: async () => ++calls });
+    const [first, second] = await Promise.all([run(), run()]);
+    assert.equal(first.result, 1);
+    assert.equal(second.error, "Worker capacity exhausted");
+    assert.equal(calls, 1);
+    assert.equal(reads(), 1);
+  });
+
+  for (const mode of ["pool", "inline"] as const) {
+    test(`${mode} factory rejects the worker limit (${shape})`, () => {
+      const { target, reads } = options();
+      assert.throws(() => createDefaultExecutor(mode, target), /maxLiveWorkers/);
+      assert.equal(reads(), 1);
+    });
+  }
+}
+
 test("invalid limits fail at construction and clone failure returns the reservation", async () => {
   const executor = new WorkerExecutor({ maxLiveWorkers: 1 });
   await assert.rejects(executor.execute("async () => 0", [

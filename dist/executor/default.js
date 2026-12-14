@@ -3,7 +3,9 @@ import { WorkerExecutor } from "./worker-executor.js";
 import { PooledWorkerExecutor } from "./pool-executor.js";
 import { SANDBOX_HELPERS } from "../helpers.js";
 export function createDefaultExecutor(isolation = "worker", options = {}) {
-    const o = { ...options, preludes: [SANDBOX_HELPERS, ...(options.preludes ?? [])] };
+    // Object spread alone would omit inherited or non-enumerable admission limits.
+    const { maxLiveWorkers, preludes, ...rest } = options;
+    const o = { ...rest, maxLiveWorkers, preludes: [SANDBOX_HELPERS, ...(preludes ?? [])] };
     if (isolation === "inline") {
         if (o.maxLiveWorkers !== undefined)
             throw new TypeError("Inline execution does not support maxLiveWorkers");

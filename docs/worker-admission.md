@@ -8,6 +8,10 @@ import { createDefaultExecutor } from "code-dope";
 const executor = createDefaultExecutor("worker", { maxLiveWorkers: 4 });
 ```
 
+La fábrica lee `maxLiveWorkers` una sola vez al crear el ejecutor, incluso si
+la opción proviene de un getter heredado o de una propiedad no enumerable.
+En `pool` e `inline` rechaza el límite también en esos casos.
+
 También se puede usar `new WorkerExecutor({ maxLiveWorkers: 4 })`. El límite debe ser un entero positivo seguro; los valores inválidos producen un `RangeError`. Sin esta opción no hay límite de admisión por instancia. Crear un ejecutor por solicitud no limita el proceso completo.
 
 Al agotarse los cupos, `execute` devuelve `{ result: undefined, error: "Worker capacity exhausted", logs: [] }` sin poner el programa en cola ni llamar herramientas. Si falla la construcción del hilo, se devuelve el cupo y la promesa se rechaza con el error original.
