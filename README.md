@@ -143,7 +143,18 @@ Los umbrales son RSS > 1,5× o p95 > 2×. El primer intento terminó con exit 13
 
 Las [trazas de ciclo de vida](bench/POOL-LIFECYCLE.json) cubren el reciclaje normal, un error recuperable, un timeout sintético, un fallo de arranque y el cierre de un puesto reservado. Para repetir estos cinco escenarios ejecuta `node bench/pool-lifecycle.ts`. Las trazas describen el comportamiento del pool y dejan abierta la causa del fallo nativo.
 
+### Piloto de Pool con MCP
+
+`npm run example:mcp -- orders pool` ejecuta un cliente y un servidor local por stdio con datos sintéticos. Para probar el segundo conjunto usa `npm run example:mcp -- tickets pool`. El servidor corre en otro proceso. Si termina inesperadamente, revisa el resultado de cualquier escritura antes de reintentar. Para volver al modo de un worker por ejecución usa `worker` en lugar de `pool` o quita el último argumento.
+
+- El piloto reserva dos workers, admite hasta ocho trabajos en espera y recicla cada worker tras 100 usos o el primer error. El exceso recibe `Executor pool queue is full` antes de llamar herramientas.
+- En la API configura `isolation: "pool"` y pasa los límites en `executor` del runner o `executorOptions` de MCP. Sin `maxQueue` la cola sigue sin límite por compatibilidad. Con `maxQueue: 0` sólo se admiten trabajos con capacidad inmediata.
+- Cada worker tiene hasta `startupTimeoutMs` (5 000 ms por defecto) para quedar listo. Al enviar el trabajo empieza el watchdog de `timeoutMs + killGraceMs`. El plazo de QuickJS comienza después de instalar el puente interno y cubre todos los preludios del consumidor, el código y las esperas de herramientas. En los modos con worker el watchdog externo cubre también la construcción del contexto y del puente. La espera en cola queda fuera de ambos plazos. Un arranque fallido termina ese intento sin repetir la solicitud.
+- Detén el piloto si hay fallos del proceso, respuestas inesperadas o alertas de tendencia. Conserva los registros y cierra el runner o servidor. La opción predeterminada de la biblioteca sigue siendo `worker`.
+
 ### Verificación del informe del pool
+
+Ejecuta `npm run check:dist` antes de medir. El benchmark usa el paquete compilado. `node bench/pool-reuse.ts` verifica por separado 100 y 1 000 usos consecutivos, ausencia de estado global compartido y reemplazo al llegar al límite. El flujo **Pool verification** guarda el informe y el avance de cada ventana, incluso si la prueba termina con error.
 
 El benchmark informativo conserva su código de salida. Para comprobar una corrida nueva, guarda su salida y exige que ambos comandos terminen correctamente.
 
@@ -163,6 +174,10 @@ Sin el último argumento, el verificador exige 5 000 ejecuciones por configuraci
 
 Si modificas `src/`, ejecuta `npm run build` e incluye `dist/` en el mismo commit. Agrega el resultado al índice antes de `npm run test:all`. El control de deriva compara la compilación con el índice de Git. Para agregar una receta o un helper, incluye su prueba y actualiza el [catálogo](catalog/patterns.json).
 
+## Actualización del README
+
+En `main`, **Update README** genera el resumen y la insignia. Con `README_SYNC_TOKEN` puede abrir el PR de sincronización. Si falta la credencial y hay cambios, guarda el parche en el artefacto `readme-sync` durante 14 días, avisa y deja la rama intacta. Para revisarlo sobre la revisión de origen usa `git apply --check readme-sync.patch`.
+
 ## Inventario de main
 
 ![Estado del paquete en la última sincronización de main](assets/readme/status-badge.svg)
@@ -172,7 +187,7 @@ Si modificas `src/`, ejecuta `npm run build` e incluye `dist/` en el mismo commi
 | --- | --- |
 | Package version | `v0.1.0` |
 | Node.js Target | `>=22.18 (.node-version: 24)` |
-| Files | 20 src · 5 examples/snippets · 17 test files · 15 scripts |
+| Files | 20 src · 5 examples/snippets · 19 test files · 15 scripts |
 | Last non-sync commit | `f7894ab` (2026-12-13) |
 | Core Library | Included in this tree |
 <!-- AUTO:STATUS:END -->

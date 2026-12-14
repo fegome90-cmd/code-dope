@@ -17,7 +17,7 @@
     <text x="48" y="70" fill="#3FB950" font-size="22" font-weight="600">v0.1.0</text>
 
     <text x="340" y="38" fill="#8B949E" font-size="16" font-weight="600" letter-spacing="0.5">CODE MODULES</text>
-    <text x="340" y="70" fill="#F0F6FC" font-size="22" font-weight="600">20 src · 17 tests</text>
+    <text x="340" y="70" fill="#F0F6FC" font-size="22" font-weight="600">20 src · 19 tests</text>
 
     <text x="632" y="38" fill="#8B949E" font-size="16" font-weight="600" letter-spacing="0.5">PATTERNS / BENCH</text>
     <text x="632" y="70" fill="#3FB950" font-size="22" font-weight="600">15 patterns · 20 runs</text>

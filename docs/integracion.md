@@ -84,7 +84,7 @@ const opcionesPool = {
 
 En los adaptadores MCP pasa `isolation: "pool"` y los parámetros en `executorOptions`. En MCP la clave `executor` recibe una instancia ya construida.
 
-Los trabajos adicionales esperan en orden de llegada. Cada error de ejecución descarta el worker. También se recicla tras `maxUses` ejecuciones exitosas. Con `prewarm: true` se inicia un reemplazo al reciclar, salvo por inactividad o cierre. Un fallo de arranque solo se reintenta si hay demanda en cola. Si gestionas el ejecutor directamente, `stats.warming` cuenta los puestos en preparación y `stats.alive` incluye los puestos activos en el pool, sin contar los hilos retirados que aún terminan.
+Los trabajos adicionales esperan en orden de llegada. La cola no tiene límite por defecto. El [piloto por stdio](../README.md#piloto-de-pool-con-mcp) configura `maxQueue: 8`. Si se llena, el ejecutor devuelve `Executor pool queue is full` antes de llamar herramientas. El arranque dispone de `startupTimeoutMs` (5 000 ms por defecto) y la espera en cola queda fuera del plazo de ejecución. Cada error de ejecución descarta el worker. También se recicla tras `maxUses` ejecuciones exitosas. Con `prewarm: true` se inicia un reemplazo al reciclar, salvo por inactividad o cierre. Un fallo de arranque solo se reintenta si hay demanda en cola. Si gestionas el ejecutor directamente, `stats.warming` cuenta los puestos en preparación y `stats.alive` incluye los puestos activos en el pool, sin contar los hilos retirados que aún terminan.
 
 `runner.close()` es idempotente. Con pool termina el trabajo activo y en cola y espera la limpieza. Con `worker` o `inline` deja terminar las ejecuciones en curso. En todos los modos una llamada posterior a `run()` devuelve el error `CodeRunner is closed`.
 

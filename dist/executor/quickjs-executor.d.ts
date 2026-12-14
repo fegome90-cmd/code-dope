@@ -1,6 +1,6 @@
 import type { ExecuteResult, Executor, ResolvedProvider } from "../types.ts";
 export interface QuickJSExecutorOptions {
-    /** Wall-clock limit for the whole execution, including waits on tools. Default 30_000. */
+    /** Wall-clock limit for caller preludes, guest code and tool waits. Default 30_000. */
     timeoutMs?: number;
     /** QuickJS heap limit in bytes. Default 32 MiB. */
     memoryLimitBytes?: number;

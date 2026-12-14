@@ -41,7 +41,7 @@ git diff -- README.md assets/readme/status-badge.svg
 
 El resultado de `--check` depende de la revisión actual. Si se ejecuta desde otra rama, puede indicar diferencias en los commits aunque la prosa esté al día. Para validar los enlaces locales y la codificación, agrega los documentos nuevos al índice y ejecuta `node scripts/check-docs.mjs` y `npm run lint:md`. Comprueba aparte las anclas de sección y ejecuta los ejemplos que cambies.
 
-El [flujo de sincronización](.github/workflows/update-readme.yml) genera los archivos al recibir cambios en `main`. Si hay diferencias, necesita el secreto de Actions `README_SYNC_TOKEN` para abrir o actualizar el PR. Si falta, la generación puede terminar correctamente aunque falle el paso del PR. Conserva cualquier credencial fuera del repositorio.
+El [flujo de sincronización](.github/workflows/update-readme.yml) genera los archivos al recibir cambios en `main`. Si hay diferencias, necesita el secreto de Actions `README_SYNC_TOKEN` para abrir o actualizar el PR. Sin esa credencial, el flujo emite una advertencia y guarda el parche en el artefacto `readme-sync` durante 14 días. En ese caso no abre un PR ni modifica ramas. Conserva cualquier credencial fuera del repositorio.
 
 ## Pull request y merge
 

@@ -19,6 +19,8 @@ import { WORKER_ENTRY } from "./worker-executor.js";
 import { providerSpecs, runCall, toProviders } from "./worker-bridge.js";
 export class PooledWorkerExecutor {
     #size;
+    #maxQueue;
+    #startupTimeoutMs;
     #maxUses;
     #idleMs;
     #prewarm;
@@ -35,11 +37,17 @@ export class PooledWorkerExecutor {
     #nextJob = 0;
     #closed = false;
     constructor(options = {}) {
-        const { size = 2, maxUses = 100, idleMs = 30_000, prewarm = true, workerHeapMb = 128, killGraceMs = 1_000, ...quickjs } = options;
+        const { size = 2, maxQueue, startupTimeoutMs = 5_000, maxUses = 100, idleMs = 30_000, prewarm = true, workerHeapMb = 128, killGraceMs = 1_000, ...quickjs } = options;
         if (!Number.isInteger(size) || size < 1)
             throw new Error("PooledWorkerExecutor: size must be an integer >= 1");
         if (!Number.isInteger(maxUses) || maxUses < 1)
             throw new Error("PooledWorkerExecutor: maxUses must be an integer >= 1");
+        if (maxQueue !== undefined && (!Number.isSafeInteger(maxQueue) || maxQueue < 0))
+            throw new Error("PooledWorkerExecutor: maxQueue must be a nonnegative safe integer");
+        if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1 || startupTimeoutMs > 2_147_483_647)
+            throw new Error("PooledWorkerExecutor: invalid startupTimeoutMs");
+        this.#maxQueue = maxQueue ?? Infinity;
+        this.#startupTimeoutMs = startupTimeoutMs;
         this.#size = size;
         this.#maxUses = maxUses;
         this.#idleMs = idleMs;
@@ -62,6 +70,10 @@ export class PooledWorkerExecutor {
             return Promise.resolve({ result: undefined, error: "PooledWorkerExecutor does not support connector bindings", logs: [] });
         }
         const providers = toProviders(providersOrFns);
+        // Admission and acquisition are synchronous. Never enqueue or dispatch rejected jobs.
+        if (!this.#closed && !this.#idle.length && !this.#hasCapacity() && this.#queue.length >= this.#maxQueue) {
+            return Promise.resolve({ result: undefined, error: "Executor pool queue is full", logs: [] });
+        }
         return this.#acquire().then((slot) => (slot ? this.#run(slot, code, providers) : { result: undefined, error: "Executor pool is closed", logs: [] }));
     }
     /** Terminates every worker. In-flight and queued executions resolve with an error. Idempotent. */
@@ -84,7 +96,7 @@ export class PooledWorkerExecutor {
     }
     #spawn() {
         const worker = new Worker(WORKER_ENTRY, {
-            workerData: { mode: "pool", options: this.#quickjs },
+            workerData: { mode: "pool", options: this.#quickjs, startupTimeoutMs: this.#startupTimeoutMs },
             env: {},
             // No `stderr: true` here: a captured stderr stream keeps the process alive even after
             // worker.unref(). The worker silences its own stderr instead (emscripten abort noise).
@@ -98,6 +110,7 @@ export class PooledWorkerExecutor {
             if (slot.dead)
                 return;
             if (m.type === "ready") {
+                clearTimeout(slot.startupTimer);
                 slot.isReady = true;
                 markReady(null);
             }
@@ -112,6 +125,9 @@ export class PooledWorkerExecutor {
                 return;
             void this.#destroy(slot, reason);
         };
+        // Bound idle prewarm as well as reserved slots. An idle timer must not pin the host.
+        slot.startupTimer = setTimeout(() => dead(`Sandbox worker startup timed out after ${this.#startupTimeoutMs}ms`), this.#startupTimeoutMs);
+        slot.startupTimer.unref();
         worker.on("error", (e) => dead(`Sandbox worker failed: ${e.message}`));
         worker.on("exit", (c) => {
             slot.exited = true;
@@ -170,6 +186,7 @@ export class PooledWorkerExecutor {
     }
     #forget(slot) {
         clearTimeout(slot.idleTimer);
+        clearTimeout(slot.startupTimer);
         this.#slots.delete(slot);
         const i = this.#idle.indexOf(slot);
         if (i >= 0)
@@ -235,6 +252,7 @@ export class PooledWorkerExecutor {
         const byName = new Map(providers.map((p) => [p.name, p.fns]));
         return new Promise((resolve) => {
             let settled = false;
+            let kill;
             const finish = (r, healthy) => {
                 if (settled)
                     return;
@@ -248,8 +266,6 @@ export class PooledWorkerExecutor {
                     void this.#destroy(slot, "recycled", healthy && !r.error);
                 resolve(r);
             };
-            // Covers worker start-up too, so a worker that never becomes ready cannot hang the caller.
-            const kill = setTimeout(() => finish({ result: undefined, error: `Execution timed out after ${this.#timeoutMs}ms (worker terminated)`, logs: [] }, false), this.#timeoutMs + this.#killGraceMs);
             slot.onDead = (reason) => finish({ result: undefined, error: reason, logs: [] }, false);
             slot.onMessage = async (m) => {
                 if (m.job !== job)
@@ -265,7 +281,14 @@ export class PooledWorkerExecutor {
                     return;
                 if (err)
                     return finish({ result: undefined, error: err, logs: [] }, false);
-                slot.worker.postMessage({ type: "job", job, code, providers: providerSpecs(providers) });
+                // Start the job watchdog only once the worker can actually receive work.
+                kill = setTimeout(() => finish({ result: undefined, error: `Execution timed out after ${this.#timeoutMs}ms (worker terminated)`, logs: [] }, false), this.#timeoutMs + this.#killGraceMs);
+                try {
+                    slot.worker.postMessage({ type: "job", job, code, providers: providerSpecs(providers) });
+                }
+                catch {
+                    finish({ result: undefined, error: "Sandbox worker dispatch failed", logs: [] }, false);
+                }
             });
         });
     }

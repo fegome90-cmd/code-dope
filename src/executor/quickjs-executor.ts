@@ -54,7 +54,7 @@ function discardModule(m: QuickJSWASMModule): void {
 }
 
 export interface QuickJSExecutorOptions {
-  /** Wall-clock limit for the whole execution, including waits on tools. Default 30_000. */
+  /** Wall-clock limit for caller preludes, guest code and tool waits. Default 30_000. */
   timeoutMs?: number;
   /** QuickJS heap limit in bytes. Default 32 MiB. */
   memoryLimitBytes?: number;
@@ -209,8 +209,6 @@ export class QuickJSExecutor implements Executor {
     const runtime = QuickJS.newRuntime();
     runtime.setMemoryLimit(this.#o.memoryLimitBytes);
     runtime.setMaxStackSize(this.#o.maxStackBytes);
-    const deadline = Date.now() + this.#o.timeoutMs;
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
     const vm = runtime.newContext();
 
     let disposed = false;
@@ -405,6 +403,8 @@ export class QuickJSExecutor implements Executor {
         }
         r.value.dispose();
       };
+      // Only the fixed bridge and JSON-encoded provider identifiers run here.
+      // In worker modes the parent watchdog already covers this initialization.
       evalPrelude(setup);
 
       const jsonHandle = vm.getProp(vm.global, "JSON");
@@ -414,6 +414,10 @@ export class QuickJSExecutor implements Executor {
         jsonHandle.dispose();
       }
 
+      // Install the interrupt before any supplied prelude or guest program.
+      // All of them, including tool waits, share one non-renewable deadline.
+      const deadline = Date.now() + this.#o.timeoutMs;
+      runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
       for (const src of [...this.#o.preludes, ...providers.map((p) => p.prelude ?? "").filter(Boolean)]) {
         evalPrelude(src);
       }

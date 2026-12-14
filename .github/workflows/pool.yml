@@ -1,0 +1,50 @@
+name: Pool verification
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [developer]
+    paths:
+      - 'src/executor/**'
+      - 'dist/executor/**'
+      - 'bench/soak*.ts'
+      - 'bench/pool-reuse.ts'
+      - 'scripts/check-soak*.mjs'
+      - '.github/workflows/pool.yml'
+permissions:
+  contents: read
+jobs:
+  pool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm install --global npm@11.19.1 --ignore-scripts
+      - run: npm ci --ignore-scripts
+      - run: npm run check:dist
+      - name: Verify consecutive reuse and retirement
+        run: node bench/pool-reuse.ts
+      - name: Capture sustained load in a separate process
+        run: |
+          set +e
+          node bench/soak.ts --runs 5000 > "$RUNNER_TEMP/pool-report.json" 2> "$RUNNER_TEMP/pool-progress.log"
+          status=$?
+          echo "exit=$status" >> "$RUNNER_TEMP/pool-progress.log"
+          cat "$RUNNER_TEMP/pool-progress.log"
+          exit "$status"
+      - name: Verify outcomes and trends
+        run: node scripts/check-soak.mjs "$RUNNER_TEMP/pool-report.json"
+      - name: Keep evidence including partial progress on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pool-evidence
+          path: |
+            ${{ runner.temp }}/pool-report.json
+            ${{ runner.temp }}/pool-progress.log
+          if-no-files-found: warn
+          retention-days: 14
