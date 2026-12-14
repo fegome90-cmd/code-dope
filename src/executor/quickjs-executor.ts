@@ -39,13 +39,18 @@ import type {
 import { normalizeCode } from "../vendor/cf-normalize.ts";
 import { sanitizeToolName } from "../vendor/cf-utils.ts";
 
-// One WASM module per process, replaced whenever a run leaves it in a bad
+// One WASM module per JS isolate, replaced whenever a run leaves it in a bad
 // state (e.g. a guest stack overflow aborts JS_FreeRuntime). A module that
 // failed to clean up is never reused.
 let modulePromise: Promise<QuickJSWASMModule> | null = null;
 function getModule(): Promise<QuickJSWASMModule> {
-  modulePromise ??= newQuickJSWASMModule();
-  return modulePromise;
+  if (modulePromise) return modulePromise;
+  const pending = newQuickJSWASMModule();
+  modulePromise = pending;
+  void pending.catch(() => {
+    if (modulePromise === pending) modulePromise = null;
+  });
+  return pending;
 }
 function discardModule(m: QuickJSWASMModule): void {
   void modulePromise?.then((cur) => {

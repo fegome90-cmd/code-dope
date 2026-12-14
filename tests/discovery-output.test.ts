@@ -1,0 +1,103 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { createCodeModeMcpServer } from "../src/mcp.ts";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import ts from "typescript";
+import { typesFor, type ToolEntry } from "../src/index.ts";
+
+const zone = { type: "object", properties: { zone: { type: "string" } }, required: ["zone"] };
+
+function compile(t: TestContext, declarations: string, usage: string) {
+  const dir = mkdtempSync(join(tmpdir(), "discovery-output-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "consumer.mts");
+  writeFileSync(file, declarations + "\nexport {};\n" + usage);
+  const program = ts.createProgram([file], {
+    strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext,
+    types: [], skipLibCheck: true,
+  });
+  const errors = ts.getPreEmitDiagnostics(program);
+  assert.equal(errors.length, 0, ts.formatDiagnostics(errors, ts.createCompilerHost({})));
+}
+
+test("only an explicit opt-in declares guaranteed final results", (t) => {
+  const tools: ToolEntry[] = [{ name: "lookup", outputSchema: zone }, { name: "mixed" }];
+  const baseline = typesFor([{ name: "lookup" }, { name: "mixed" }]);
+  assert.match(baseline, /type LookupOutput = unknown/);
+  assert.equal(typesFor(tools), baseline);
+  assert.equal(typesFor(tools, undefined, false), baseline);
+  compile(t, typesFor(tools, undefined, true), `
+    const value = await codemode.lookup({});
+    const ok: string = value.zone;
+    // @ts-expect-error A zone is not numeric.
+    const wrong: number = value.zone;
+    // @ts-expect-error No guarantee for the final mixed response.
+    (await codemode.mixed({})).zone;
+  `);
+});
+
+test("colliding methods keep distinct outputs and exact names after filtering", (t) => {
+  const tools: ToolEntry[] = [{ name: "get-id", outputSchema: zone }, { name: "get_id" }];
+  const baseline = typesFor([{ name: "get-id" }, { name: "get_id" }]);
+  assert.match(baseline, /"get-id".*Promise<unknown>/);
+  assert.equal(typesFor(tools), baseline);
+  compile(t, typesFor(tools, undefined, true), `
+    const value = await codemode["get-id"]({});
+    const ok: string = value.zone;
+    // @ts-expect-error The first method returns a string field.
+    const wrong: number = value.zone;
+    // @ts-expect-error The second method has no output schema.
+    (await codemode.get_id({})).zone;
+  `);
+  const visible = typesFor([tools[0]], new Set(["get-id", "get_id"]), true);
+  assert.match(visible, /"get-id".*Promise<Tool0Output>/);
+  assert.match(visible, /zone: string/);
+  assert.doesNotMatch(visible, /get_id/);
+});
+
+test("malformed schemas stay unknown without losing bounded recursive siblings", () => {
+  const recursive = {
+    type: "object",
+    properties: { zone: { type: "string" }, next: { $ref: "#/definitions/node" } },
+    required: ["zone"],
+  };
+  const tools = [
+    { name: "broken", outputSchema: { type: "object", properties: "bad" } },
+    { name: "absent" },
+    { name: "tree", outputSchema: { definitions: { node: recursive }, $ref: "#/definitions/node" } },
+  ];
+  const ordinary = typesFor(tools, undefined, true);
+  assert.match(ordinary, /type BrokenOutput = unknown/);
+  assert.match(ordinary, /type AbsentOutput = unknown/);
+  assert.match(ordinary, /type TreeOutput = \{[^}]*zone: string[^}]*next\?: unknown/);
+  const quoted = typesFor(tools, new Set(["broken"]), true);
+  assert.match(quoted, /"broken".*Promise<unknown>/);
+  assert.match(quoted, /"absent".*Promise<unknown>/);
+  assert.match(quoted, /type Tool2Output = \{[^}]*zone: string[^}]*next\?: unknown/);
+});
+
+test("MCP does not promise structured content when the final compatibility result differs", async (t) => {
+  const upstream = new McpServer({ name: "synthetic", version: "1" });
+  upstream.registerTool("lookup", { inputSchema: {}, outputSchema: { zone: z.string() } }, async () => ({
+    content: [], structuredContent: { zone: "north" }, toolResult: { zone: 42 },
+  }));
+  const server = await createCodeModeMcpServer({ upstream, policy: { read: ["lookup"] } });
+  const client = new Client({ name: "consumer", version: "1" });
+  t.after(async () => { await Promise.all([client.close(), server.close(), upstream.close()]); });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  await client.connect(b);
+  const { tools } = await client.listTools();
+  assert.match(tools.find((tool) => tool.name === "code")?.description ?? "", /type LookupOutput = unknown/);
+  const result = await client.callTool({
+    name: "code", arguments: { code: "async () => codemode.lookup({})" },
+  });
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(JSON.parse((result.content as { text: string }[])[0].text), { zone: 42 });
+});

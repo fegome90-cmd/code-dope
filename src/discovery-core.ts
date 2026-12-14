@@ -7,6 +7,8 @@ export interface ToolEntry {
   name: string;
   description?: string;
   inputSchema?: unknown;
+  /** Only for host-guaranteed final values. Rendering does not validate results. */
+  outputSchema?: unknown;
 }
 
 const tokens = (s: string) =>
@@ -36,8 +38,24 @@ export function searchTools(catalog: ToolEntry[], query: string, limit = 5): Too
     .map((x) => x.t);
 }
 
+// Reject malformed containers before the renderer enumerates them as fields.
+// This shallow check is not a JSON Schema validator.
+function outputFor(tool: ToolEntry, enabled: boolean): JSONSchema7 | undefined {
+  if (enabled !== true) return undefined;
+  const schema = tool.outputSchema;
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return undefined;
+  const { properties, required } = schema as JSONSchema7;
+  if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties))) return undefined;
+  if (required !== undefined && !Array.isArray(required)) return undefined;
+  return schema as JSONSchema7;
+}
+
 /** TypeScript declarations for a subset of tools (Cloudflare generator, vendored). */
-export function typesFor(tools: ToolEntry[], ambiguous = collisions(tools.map((t) => t.name))): string {
+export function typesFor(
+  tools: ToolEntry[],
+  ambiguous = collisions(tools.map((t) => t.name)),
+  structuredOutputs = false,
+): string {
   if (tools.some((t) => ambiguous.has(t.name))) {
     // Unique type names and quoted properties keep exact tool names distinct.
     const declarations: string[] = [];
@@ -48,13 +66,27 @@ export function typesFor(tools: ToolEntry[], ambiguous = collisions(tools.map((t
       } catch {
         declarations.push(`type ${input} = unknown`);
       }
+      let output = "unknown";
+      const schema = outputFor(t, structuredOutputs);
+      if (schema) {
+        try {
+          declarations.push(jsonSchemaToType(schema, `Tool${i}Output`));
+          output = `Tool${i}Output`;
+        } catch {
+          // Keep the input and other methods usable if the output cannot be rendered.
+        }
+      }
       const name = ambiguous.has(t.name) ? t.name : sanitizeToolName(t.name);
       const doc = t.description ? `\n\t/** ${escapeJsDoc(t.description.replace(/\r?\n/g, " "))} */` : "";
-      return `${doc}\n\t${JSON.stringify(name)}: (input: ${input}) => Promise<unknown>;`;
+      return `${doc}\n\t${JSON.stringify(name)}: (input: ${input}) => Promise<${output}>;`;
     });
     return `${declarations.join("\n")}\ndeclare const codemode: {${methods.join("")}\n}`;
   }
   return generateTypesFromJsonSchema(
-    Object.fromEntries(tools.map((t) => [t.name, { description: t.description, inputSchema: (t.inputSchema ?? { type: "object" }) as JSONSchema7 }])),
+    Object.fromEntries(tools.map((t) => [t.name, {
+      description: t.description,
+      inputSchema: (t.inputSchema ?? { type: "object" }) as JSONSchema7,
+      outputSchema: outputFor(t, structuredOutputs),
+    }])),
   );
 }
