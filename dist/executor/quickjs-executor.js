@@ -26,13 +26,20 @@
 import { newQuickJSWASMModule, shouldInterruptAfterDeadline, } from "quickjs-emscripten";
 import { normalizeCode } from "../vendor/cf-normalize.js";
 import { sanitizeToolName } from "../vendor/cf-utils.js";
-// One WASM module per process, replaced whenever a run leaves it in a bad
+// One WASM module per JS isolate, replaced whenever a run leaves it in a bad
 // state (e.g. a guest stack overflow aborts JS_FreeRuntime). A module that
 // failed to clean up is never reused.
 let modulePromise = null;
 function getModule() {
-    modulePromise ??= newQuickJSWASMModule();
-    return modulePromise;
+    if (modulePromise)
+        return modulePromise;
+    const pending = newQuickJSWASMModule();
+    modulePromise = pending;
+    void pending.catch(() => {
+        if (modulePromise === pending)
+            modulePromise = null;
+    });
+    return pending;
 }
 function discardModule(m) {
     void modulePromise?.then((cur) => {

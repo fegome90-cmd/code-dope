@@ -1,7 +1,7 @@
 import type { ExecuteOptions, ExecuteResult, Executor, ResolvedProvider } from "../types.ts";
 import { type WorkerExecutorOptions } from "./worker-executor.ts";
 import { type Fns } from "./worker-bridge.ts";
-export interface PooledWorkerExecutorOptions extends WorkerExecutorOptions {
+export interface PooledWorkerExecutorOptions extends Omit<WorkerExecutorOptions, "maxLiveWorkers"> {
     /** Maximum number of workers (= concurrent executions). Extra executions queue FIFO. Default 2. */
     size?: number;
     /** Waiting jobs beyond active workers. Omit for an unlimited queue, 0 to reject contention. */

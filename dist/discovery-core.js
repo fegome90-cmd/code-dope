@@ -25,8 +25,23 @@ export function searchTools(catalog, query, limit = 5) {
         .slice(0, limit)
         .map((x) => x.t);
 }
+// Reject malformed containers before the renderer enumerates them as fields.
+// This shallow check is not a JSON Schema validator.
+function outputFor(tool, enabled) {
+    if (enabled !== true)
+        return undefined;
+    const schema = tool.outputSchema;
+    if (!schema || typeof schema !== "object" || Array.isArray(schema))
+        return undefined;
+    const { properties, required } = schema;
+    if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties)))
+        return undefined;
+    if (required !== undefined && !Array.isArray(required))
+        return undefined;
+    return schema;
+}
 /** TypeScript declarations for a subset of tools (Cloudflare generator, vendored). */
-export function typesFor(tools, ambiguous = collisions(tools.map((t) => t.name))) {
+export function typesFor(tools, ambiguous = collisions(tools.map((t) => t.name)), structuredOutputs = false) {
     if (tools.some((t) => ambiguous.has(t.name))) {
         // Unique type names and quoted properties keep exact tool names distinct.
         const declarations = [];
@@ -38,11 +53,26 @@ export function typesFor(tools, ambiguous = collisions(tools.map((t) => t.name))
             catch {
                 declarations.push(`type ${input} = unknown`);
             }
+            let output = "unknown";
+            const schema = outputFor(t, structuredOutputs);
+            if (schema) {
+                try {
+                    declarations.push(jsonSchemaToType(schema, `Tool${i}Output`));
+                    output = `Tool${i}Output`;
+                }
+                catch {
+                    // Keep the input and other methods usable if the output cannot be rendered.
+                }
+            }
             const name = ambiguous.has(t.name) ? t.name : sanitizeToolName(t.name);
             const doc = t.description ? `\n\t/** ${escapeJsDoc(t.description.replace(/\r?\n/g, " "))} */` : "";
-            return `${doc}\n\t${JSON.stringify(name)}: (input: ${input}) => Promise<unknown>;`;
+            return `${doc}\n\t${JSON.stringify(name)}: (input: ${input}) => Promise<${output}>;`;
         });
         return `${declarations.join("\n")}\ndeclare const codemode: {${methods.join("")}\n}`;
     }
-    return generateTypesFromJsonSchema(Object.fromEntries(tools.map((t) => [t.name, { description: t.description, inputSchema: (t.inputSchema ?? { type: "object" }) }])));
+    return generateTypesFromJsonSchema(Object.fromEntries(tools.map((t) => [t.name, {
+            description: t.description,
+            inputSchema: (t.inputSchema ?? { type: "object" }),
+            outputSchema: outputFor(t, structuredOutputs),
+        }])));
 }
