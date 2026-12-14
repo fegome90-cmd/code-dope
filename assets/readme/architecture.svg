@@ -6,29 +6,29 @@
 
   <!-- Header -->
   <text x="48" y="46" fill="#F0F6FC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700">3-Tier Code Mode Architecture &amp; Trust Boundary</text>
-  <text x="48" y="74" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">Architecture from PR #2 (feat/code-mode-library) · JSON-only bridge · Fail-closed policy</text>
+  <text x="48" y="74" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">Node.js · QuickJS-WASM · JSON-only bridge · Fail-closed host policy</text>
 
   <!-- Left Stack: 3 Tiers -->
   <!-- Level 1 -->
   <rect x="48" y="96" width="610" height="96" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
   <rect x="48" y="96" width="6" height="96" rx="3" fill="#58A6FF"/>
   <text x="68" y="126" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18" font-weight="700">LEVEL 1 · SANDBOX SNIPPETS &amp; RECIPES</text>
-  <text x="68" y="154" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">src/sandbox/helpers.js (12 helpers) · snippets/ptc_helpers.py</text>
+  <text x="68" y="154" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">src/sandbox/helpers.js · snippets/ptc_helpers.py</text>
   <text x="68" y="178" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16">Zero-import primitives (paginate, parallel, settle, pick, where)</text>
 
   <!-- Level 2 -->
   <rect x="48" y="208" width="610" height="96" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
   <rect x="48" y="208" width="6" height="96" rx="3" fill="#3FB950"/>
   <text x="68" y="238" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18" font-weight="700">LEVEL 2 · MCP ADAPTERS, DISCOVERY &amp; POLICY</text>
-  <text x="68" y="266" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">createCodeModeMcpServer · SearchExecute · createCodeRunner</text>
+  <text x="68" y="266" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">code · search_tools + execute · createCodeRunner</text>
   <text x="68" y="290" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16">withPolicy / guardFns / createAuditLog · 3 recipes · 15 patterns</text>
 
   <!-- Level 3 -->
   <rect x="48" y="320" width="610" height="96" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.2"/>
   <rect x="48" y="320" width="6" height="96" rx="3" fill="#58A6FF"/>
   <text x="68" y="350" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="18" font-weight="700">LEVEL 3 · ISOLATED NODE.JS EXECUTOR</text>
-  <text x="68" y="378" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">WorkerExecutor (env:{}, 128 MiB) · QuickJSExecutor (32 MiB)</text>
-  <text x="68" y="402" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16">No require, process, fetch, fs, or timers · Hard terminate</text>
+  <text x="68" y="378" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">Worker (default) · Pool (opt-in) · Inline (host thread)</text>
+  <text x="68" y="402" fill="#8B949E" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16">New QuickJS runtime per run · Worker threads share the host process</text>
 
   <!-- Trust Boundary Vertical Divider + Bridge Pill + Unobstructed Arrow -->
   <line x1="745" y1="96" x2="745" y2="416" stroke="#8B949E" stroke-width="1.5" stroke-dasharray="6 6"/>
@@ -43,9 +43,9 @@
   <text x="852" y="158" fill="#58A6FF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="600">read</text>
   <text x="966" y="158" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">-&gt; allowlisted</text>
   <text x="852" y="184" fill="#3FB950" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="600">write</text>
-  <text x="966" y="184" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">-&gt; approve()+zod</text>
+  <text x="966" y="184" fill="#F0F6FC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">-&gt; approve()</text>
   <text x="852" y="210" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="600">other</text>
-  <text x="966" y="210" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">-&gt; deny (max 50)</text>
+  <text x="966" y="210" fill="#8B949E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16">-&gt; deny</text>
 
   <!-- Vertical arrow Policy -> Host Tools -->
   <line x1="996" y1="244" x2="996" y2="278" stroke="#3FB950" stroke-width="2"/>
