@@ -6,6 +6,10 @@ import { SANDBOX_HELPERS } from "../helpers.ts";
 
 export type Isolation = "worker" | "pool" | "inline";
 
+/** Only a known worker (including the default) can opt into admission control. */
+export type ExecutorSettings<Mode extends Isolation> = PooledWorkerExecutorOptions &
+  ([Mode] extends ["worker"] ? WorkerExecutorOptions : { maxLiveWorkers?: never });
+
 /**
  * Default executor with helpers preloaded.
  * "worker" (default): fresh worker thread per execution — host stays responsive, hard kill on timeout. Only this mode accepts maxLiveWorkers.
