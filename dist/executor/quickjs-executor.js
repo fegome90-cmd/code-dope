@@ -384,11 +384,8 @@ export class QuickJSExecutor {
                 }
                 r.value.dispose();
             };
-            // Runtime, context and bridge allocation run no guest code. Charge every
-            // evaluation (including setup and caller preludes) and all tool waits.
-            // The parent worker watchdog still covers allocation and dispatch.
-            const deadline = Date.now() + this.#o.timeoutMs;
-            runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
+            // Only the fixed bridge and JSON-encoded provider identifiers run here.
+            // In worker modes the parent watchdog already covers this initialization.
             evalPrelude(setup);
             const jsonHandle = vm.getProp(vm.global, "JSON");
             try {
@@ -397,6 +394,10 @@ export class QuickJSExecutor {
             finally {
                 jsonHandle.dispose();
             }
+            // Install the interrupt before any supplied prelude or guest program.
+            // All of them, including tool waits, share one non-renewable deadline.
+            const deadline = Date.now() + this.#o.timeoutMs;
+            runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
             for (const src of [...this.#o.preludes, ...providers.map((p) => p.prelude ?? "").filter(Boolean)]) {
                 evalPrelude(src);
             }

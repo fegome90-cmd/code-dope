@@ -138,6 +138,52 @@
           }
         }
       ]
+    },
+    {
+      "stage": "dc1f247, compiled JS, before excluding internal bridge setup from guest time",
+      "started": "2026-12-14T00:07:21.210Z",
+      "node": "v24.24.0",
+      "status": "completed_with_unexpected_outcomes",
+      "configurations": [
+        {
+          "maxUses": 100,
+          "completedExecutions": 5000,
+          "outcomes": {
+            "ok": 4498,
+            "throw": 250,
+            "timeout": 250,
+            "unexpected": 2
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Prelude failed: interrupted": 2
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": 1.080683854119219,
+            "latencyP95": 0.7324926978699152
+          }
+        },
+        {
+          "maxUses": 1000,
+          "completedExecutions": 5000,
+          "outcomes": {
+            "ok": 4498,
+            "throw": 250,
+            "timeout": 249,
+            "unexpected": 3
+          },
+          "poolClosed": true,
+          "unexpectedByMessage": {
+            "Returned error: Prelude failed: interrupted": 3
+          },
+          "omitted": 0,
+          "trend": {
+            "rss": 0.9847989170285972,
+            "latencyP95": 1.687103212363427
+          }
+        }
+      ]
     }
   ]
 }
