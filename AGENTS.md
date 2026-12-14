@@ -1,6 +1,6 @@
 # Guía de Code Dope
 
-Biblioteca TypeScript/ESM experimental para Code Mode en Node. El paquete sigue con `private: true`; no se autoriza publicarlo. El candidato del PR #2 incorpora las Fases 1–3 de [PLAN.md](PLAN.md), con ejecutores, policy y adaptadores MCP.
+Biblioteca TypeScript/ESM experimental para Code Mode en Node. El paquete sigue con `private: true`; no se autoriza publicarlo. La versión 0.1.0 se integró en `main` mediante el [PR #19](https://github.com/fegome90-cmd/code-dope/pull/19). Consulta el [estado actual](docs/roadmap.md) y la [guía de integración](docs/integracion.md) para distinguir la API del paquete de los experimentos en `research/`.
 
 ## Arquitectura
 

@@ -5,9 +5,11 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { paginatedFilter } from "../../src/recipes.ts";
 
 const which = process.argv[2] ?? "orders";
+const isolation = process.argv[3] ?? "worker";
+if (isolation !== "worker" && isolation !== "pool") throw new Error("Expected worker or pool");
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [fileURLToPath(new URL("../mcp-server/server.ts", import.meta.url)), which],
+  args: [fileURLToPath(new URL("../mcp-server/server.ts", import.meta.url)), which, isolation],
   stderr: "ignore",
 });
 const client = new Client({ name: "example-client", version: "1.0.0" });

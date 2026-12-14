@@ -19,6 +19,6 @@ export function createDefaultExecutor(isolation: Isolation = "worker", options: 
   const o = { ...options, preludes: [SANDBOX_HELPERS, ...(options.preludes ?? [])] };
   if (isolation === "inline") return new QuickJSExecutor(o);
   if (isolation === "pool") return new PooledWorkerExecutor(o);
-  const { size: _s, maxUses: _m, idleMs: _i, prewarm: _p, ...worker } = o;
+  const { size: _s, maxQueue: _q, startupTimeoutMs: _t, maxUses: _m, idleMs: _i, prewarm: _p, ...worker } = o;
   return new WorkerExecutor(worker satisfies WorkerExecutorOptions);
 }

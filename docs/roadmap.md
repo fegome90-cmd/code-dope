@@ -1,10 +1,23 @@
 # Hoja de ruta
 
-## Candidato actual del PR #2
+## Estado de la versión 0.1.0
 
-Las Fases 1–3 de [PLAN.md](../PLAN.md) implementan una biblioteca de Code Mode con QuickJS-WASM, policy host fail-closed y adaptadores MCP. El [handoff de Fase 3](../HANDOFF-2026-11-26-PHASE-3.md) registra sus pruebas locales y límites; no concede permisos de merge. El candidato se integra sobre `developer` con npm y `package-lock.json`, conservando el control del índice de Git del #4 y los tres checks requeridos. El consumidor del tarball verifica las API JS/TS y los tres modos de ejecución. Pool sigue opt-in y su crash nativo permanece sin causa confirmada.
+La biblioteca llegó a `main` el 13 de diciembre de 2026 mediante el [PR #19](https://github.com/fegome90-cmd/code-dope/pull/19), después de la [integración en developer](https://github.com/fegome90-cmd/code-dope/pull/17) y la [promoción a tester](https://github.com/fegome90-cmd/code-dope/pull/18). El [commit de referencia](https://github.com/fegome90-cmd/code-dope/commit/f7894abd69a413e3166d1d44d293af2cc4916fdb) contiene el código y `dist/`. El paquete sigue como `private: true` y su API es experimental.
 
-M8/M9, publicación, despliegue y llamadas nativas a sistemas reales siguen fuera de alcance. El dueño autorizó la [licencia MIT del código propio](../LICENSE), con copyright «2026 Felipe González»; esa decisión no autoriza merge. No confundir esta implementación con la propuesta declarativa de bootstrap que se conserva a continuación como antecedente.
+| Área | Qué está disponible | Alcance y evidencia |
+| --- | --- | --- |
+| Núcleo | `createCodeRunner`, política, recetas, helpers y tres modos de ejecución | [Punto de entrada](../src/index.ts) y [consumidor del paquete](../tests/package.test.ts). El modo predeterminado es `worker`. |
+| MCP | Registro directo de `code` o búsqueda progresiva con `search_tools` y `execute` | [Guía de integración](integracion.md) y [pruebas de los adaptadores](../tests/pr2-mcp.test.ts). |
+| Selección de capacidades | Prueba local OFF, ON y AUTO con host sintético | [Instrucciones del PoC](../research/capability-selection/README.md). El agente elige la ruta en AUTO y el host comprueba permisos. El selector queda fuera de las exportaciones. |
+| Rendimiento | [Benchmark sintético](../bench/RESULTS.json) y [comparación DIRECT y WORKER](../research/capability-selection/evidence/POC.md) | El segundo estudio incluye una observación con un modelo y un programa fijo. Falta evidencia para automatizar la elección de ruta. |
+
+## Pendientes de validación
+
+- **Pool.** Investigar el fallo nativo con salida 139 del [primer intento de carga](../bench/SOAK.json). El reintento y las [trazas de ciclo de vida](../bench/POOL-LIFECYCLE.json) aportan evidencia acotada. El pool sigue siendo opcional.
+- **Selección de rutas.** Antes de intercambiar DIRECT y WORKER, definir el presupuesto por tarea, las garantías de cancelación y la cobertura de auditoría. La comparación actual usa presupuestos por solicitud o por programa según la ruta.
+- **Evaluación con modelos.** Los hitos M8 y M9 del [plan de Fase 3](../PLAN.md) siguen pendientes. La prueba acotada del PoC deja sin medir la generación autónoma de código y el rendimiento general con servicios reales.
+
+El [handoff de Fase 3](../HANDOFF-2026-11-26-PHASE-3.md) y la [revisión del PR #2](PR2-READINESS.md) documentan etapas anteriores. Para cambios nuevos, sigue [CONTRIBUTING.md](../CONTRIBUTING.md). La [licencia MIT](../LICENSE) y el paso a `main` no autorizan publicar el paquete, desplegar servicios ni realizar pruebas con costo.
 
 ## Propuesta histórica del bootstrap
 
