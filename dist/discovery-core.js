@@ -60,7 +60,11 @@ function unsafeOutput(root) {
     }
     for (const node of pending) {
         // A local pointer can make an otherwise unused value a schema.
-        const ref = node.$ref;
+        // The renderer reads $ref again. Only trust an own data property.
+        const descriptor = Object.getOwnPropertyDescriptor(node, "$ref");
+        if (descriptor ? !("value" in descriptor) : "$ref" in node)
+            return true;
+        const ref = descriptor?.value;
         if (typeof ref === "string" && ref) {
             if (!ref.startsWith("#/"))
                 continue;

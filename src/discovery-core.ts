@@ -66,7 +66,10 @@ function unsafeOutput(root: JSONSchema7): boolean {
   }
   for (const node of pending) {
     // A local pointer can make an otherwise unused value a schema.
-    const ref = (node as JSONSchema7).$ref;
+    // The renderer reads $ref again. Only trust an own data property.
+    const descriptor = Object.getOwnPropertyDescriptor(node, "$ref");
+    if (descriptor ? !("value" in descriptor) : "$ref" in node) return true;
+    const ref: unknown = descriptor?.value;
     if (typeof ref === "string" && ref) {
       if (!ref.startsWith("#/")) continue;
       remaining -= ref.length;

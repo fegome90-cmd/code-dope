@@ -64,6 +64,32 @@ test("colliding methods keep distinct outputs and exact names after filtering", 
 for (const [name, sibling] of [["lookup", "other"], ["get-id", "get_id"]]) {
   const inputSchema = { type: "object", properties: { id: { type: "string" } }, required: ["id"] };
   const mixed = { ...zone, additionalProperties: { type: "number" } };
+  test(`${name}: never read a changing $ref while declaring outputs`, (t) => {
+    let reads = 0;
+    const refs = { $defs: { safe: zone, mixed } };
+    const changing = {
+      ...refs,
+      get $ref() { return ++reads === 1 ? "#/$defs/safe" : "#/$defs/mixed"; },
+    };
+    const tools = [
+      { name, inputSchema, outputSchema: changing },
+      { name: sibling, outputSchema: { ...refs, $ref: "#/$defs/safe" } },
+      { name: "inherited", outputSchema: Object.create(changing) },
+    ];
+    const declarations = typesFor(tools, undefined, true);
+    assert.equal(reads, 0);
+    compile(t, declarations, `
+      const result = await codemode["${name}"]({ id: "a" });
+      // @ts-expect-error An accessor is not a stable output contract.
+      result.zone;
+      // @ts-expect-error An inherited reference must not reach the renderer either.
+      (await codemode.inherited({})).zone;
+      // @ts-expect-error A failed output must preserve the input restriction.
+      await codemode["${name}"]({ id: 1 });
+      const text: string = (await codemode["${sibling}"]({})).zone;
+    `);
+  });
+
   test(`${name}: annotation data is not a schema unless referenced`, (t) => {
     const dictionary = {
       type: "object", additionalProperties: { type: "number" },
