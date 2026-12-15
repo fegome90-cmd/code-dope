@@ -46,6 +46,15 @@ aplica a los campos declarados. Por precaución, no se intenta demostrar
 que sus tipos sean compatibles. Los diccionarios sin campos declarados
 conservan su tipo.
 
+En las salidas con elementos por posición (`items` como lista en draft-07 o
+`prefixItems` en 2020-12), el conversor produce una tupla de longitud fija.
+Para conservar ese tipo, `minItems` debe coincidir con el número de posiciones
+y el esquema debe impedir elementos extra: mediante `maxItems` igual a esa
+longitud, `additionalItems: false` en draft-07 o `items: false` en 2020-12.
+Si falta alguna garantía, la salida completa pasa a `unknown`, incluso para
+tuplas anidadas o referenciadas. Un arreglo homogéneo como
+`{ type: "array", items: { type: "string" } }` conserva `Array<string>`.
+
 Los adaptadores MCP no activan esta opción. Aunque `structuredContent` cumpla
 el esquema, `toolResult` tiene prioridad y puede tener otra forma. La
 [prueba en sombra](../tests/discovery-output.test.ts) compara declaraciones

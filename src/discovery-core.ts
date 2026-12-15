@@ -38,7 +38,32 @@ export function searchTools(catalog: ToolEntry[], query: string, limit = 5): Too
     .map((x) => x.t);
 }
 
-// A TS string index also constrains named fields, unlike additionalProperties.
+// The renderer emits fixed TS tuples, but positional schemas alone permit
+// missing and extra elements. Only trust bounds declared as data properties.
+function unsafeTuple(node: object, pending: Set<object>): boolean {
+  const type: unknown = Object.getOwnPropertyDescriptor(node, "type")?.value;
+  if (typeof type === "string" && type !== "array") return false;
+  for (const key of ["prefixItems", "items"]) {
+    if (!(key in node)) continue;
+    const field = Object.getOwnPropertyDescriptor(node, key);
+    if (!field || !("value" in field)) return true;
+    const value: unknown = field.value;
+    if (!Array.isArray(value)) {
+      // The renderer reads items even when the generic traversal cannot enumerate it.
+      if (key === "items" && !field.enumerable && value && typeof value === "object") pending.add(value);
+      continue;
+    }
+    const length = value.length;
+    if (!field.enumerable) return true;
+    const tail = key === "prefixItems" ? "items" : "additionalItems";
+    const min = Object.getOwnPropertyDescriptor(node, "minItems")?.value;
+    const max = Object.getOwnPropertyDescriptor(node, "maxItems")?.value;
+    const closed = Object.getOwnPropertyDescriptor(node, tail)?.value === false;
+    return min !== length || (max !== length && !closed);
+  }
+  return false;
+}
+
 // Check nested schemas (including local reference targets) without following cycles.
 function unsafeOutput(root: JSONSchema7): boolean {
   const pending = new Set<object>([root]);
@@ -85,6 +110,8 @@ function unsafeOutput(root: JSONSchema7): boolean {
       if (target && typeof target === "object" && !Array.isArray(target)) pending.add(target);
       continue;
     }
+    if (unsafeTuple(node, pending)) return true;
+    // A TS string index also constrains named fields, unlike additionalProperties.
     const { properties, additionalProperties } = node as JSONSchema7;
     if (properties && additionalProperties && additionalProperties !== true) {
       for (const key in properties) if (Object.hasOwn(properties, key)) return true;
