@@ -64,6 +64,45 @@ test("colliding methods keep distinct outputs and exact names after filtering", 
 for (const [name, sibling] of [["lookup", "other"], ["get-id", "get_id"]]) {
   const inputSchema = { type: "object", properties: { id: { type: "string" } }, required: ["id"] };
   const mixed = { ...zone, additionalProperties: { type: "number" } };
+  for (const keyword of ["items", "prefixItems"]) {
+    test(`${name}: ${keyword} outputs require a guaranteed tuple length`, (t) => {
+      const tuple = { type: "array", [keyword]: [{ type: "string" }] };
+      const closed = keyword === "items" ? { additionalItems: false } : { items: false };
+      const tools = [
+        { name, inputSchema, outputSchema: tuple },
+        { name: sibling, outputSchema: { type: "array", items: { type: "string" }, examples: [tuple] } },
+        { name: "longer", outputSchema: { ...tuple, minItems: 1 } },
+        { name: "shorter", outputSchema: { ...tuple, ...closed } },
+        { name: "nested", outputSchema: { type: "object", properties: { list: tuple }, required: ["list"] } },
+        { name: "linked", outputSchema: { $ref: "#/$defs/list", $defs: { list: tuple } } },
+        { name: "exact", outputSchema: { ...tuple, minItems: 1, maxItems: 1 } },
+        { name: "bounded", outputSchema: { ...tuple, minItems: 1, ...closed } },
+        { name: "scalar", outputSchema: { ...tuple, type: "string" } },
+        { name: "hiddenItems", outputSchema: Object.defineProperty({ type: "array" }, "items", { value: { type: "string" } }) },
+      ];
+      assert.equal(typesFor(tools), typesFor(tools.map(({ name, inputSchema }) => ({ name, inputSchema }))));
+      compile(t, typesFor(tools, undefined, true), `
+        // @ts-expect-error The first element may be missing.
+        const first: string = (await codemode["${name}"]({ id: "a" }))[0];
+        // @ts-expect-error Falling back on the output must not erase the input.
+        await codemode["${name}"]({ id: 1 });
+        // @ts-expect-error The array may have extra positions.
+        const long: [string] = await codemode.longer({});
+        // @ts-expect-error Closing the tail does not require the first element.
+        const short: [string] = await codemode.shorter({});
+        // @ts-expect-error Nested positions are not guaranteed either.
+        const nested: string = (await codemode.nested({})).list[0];
+        // @ts-expect-error A reference cannot guarantee the tuple length.
+        const linked: [string] = await codemode.linked({});
+        const array: string[] = await codemode["${sibling}"]({});
+        const exact: [string] = await codemode.exact({});
+        const bounded: [string] = await codemode.bounded({});
+        const scalar: string = await codemode.scalar({});
+        const homogeneous: string[] = await codemode.hiddenItems({});
+      `);
+    });
+  }
+
   test(`${name}: never read a changing $ref while declaring outputs`, (t) => {
     let reads = 0;
     const refs = { $defs: { safe: zone, mixed } };
