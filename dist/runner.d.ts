@@ -3,17 +3,16 @@
  * consumers that already have tool functions (no MCP needed).
  */
 import type { ExecuteResult } from "./types.ts";
-import { type Isolation } from "./executor/default.ts";
-import type { PooledWorkerExecutorOptions } from "./executor/pool-executor.ts";
+import { type ExecutorSettings, type Isolation } from "./executor/default.ts";
 import { type AuditRecord, type ToolPolicy } from "./policy.ts";
 type Fn = (args: unknown) => Promise<unknown> | unknown;
-export interface CodeRunnerOptions {
+export interface CodeRunnerOptions<Mode extends Isolation = Isolation> {
     /** Tool functions by namespace, e.g. { crm: { getCustomer }, mail: { send } }. */
     tools: Record<string, Record<string, Fn>>;
     policy: ToolPolicy;
-    executor?: PooledWorkerExecutorOptions;
     /** Default "worker". */
-    isolation?: Isolation;
+    isolation?: Mode;
+    executor?: ExecutorSettings<Mode>;
 }
 export interface CodeRunResult extends ExecuteResult {
     audit: AuditRecord[];
@@ -31,5 +30,5 @@ export interface CodeRunner {
      */
     close(): Promise<void>;
 }
-export declare function createCodeRunner(o: CodeRunnerOptions): CodeRunner;
+export declare function createCodeRunner(o: CodeRunnerOptions | CodeRunnerOptions<"worker">): CodeRunner;
 export {};

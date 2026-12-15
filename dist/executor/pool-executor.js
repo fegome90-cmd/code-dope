@@ -37,6 +37,9 @@ export class PooledWorkerExecutor {
     #nextJob = 0;
     #closed = false;
     constructor(options = {}) {
+        if ("maxLiveWorkers" in options && options.maxLiveWorkers !== undefined) {
+            throw new TypeError("PooledWorkerExecutor: use size instead of maxLiveWorkers");
+        }
         const { size = 2, maxQueue, startupTimeoutMs = 5_000, maxUses = 100, idleMs = 30_000, prewarm = true, workerHeapMb = 128, killGraceMs = 1_000, ...quickjs } = options;
         if (!Number.isInteger(size) || size < 1)
             throw new Error("PooledWorkerExecutor: size must be an integer >= 1");

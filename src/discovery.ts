@@ -11,8 +11,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Executor } from "@cloudflare/codemode";
 import { sanitizeToolName } from "./vendor/cf-utils.ts";
-import type { Isolation } from "./executor/default.ts";
-import type { PooledWorkerExecutorOptions } from "./executor/pool-executor.ts";
+import type { ExecutorSettings, Isolation } from "./executor/default.ts";
 import { collisions, policyAllows, validatePolicyPrefixes, withPolicy, type ToolPolicy } from "./policy.ts";
 import { HELPERS_DOC } from "./helpers.ts";
 import { bindMcpCleanup, buildUpstreamFns, connectMcpResources, formatMcpResponse } from "./mcp-resources.ts";
@@ -20,18 +19,18 @@ import { searchTools, typesFor, type ToolEntry } from "./discovery-core.ts";
 
 export { searchTools, typesFor, type ToolEntry };
 
-export interface SearchExecuteOptions {
+export interface SearchExecuteOptions<Mode extends Isolation = Isolation> {
   upstream: McpServer;
   policy: ToolPolicy;
   executor?: Executor;
-  executorOptions?: PooledWorkerExecutorOptions;
-  /** Default "worker". */
-  isolation?: Isolation;
   /** Max characters returned from `execute`, including errors and the truncation marker. Default 24_000. */
   maxResponseChars?: number;
+  /** Default "worker". */
+  isolation?: Mode;
+  executorOptions?: ExecutorSettings<Mode>;
 }
 
-export async function createSearchExecuteMcpServer(o: SearchExecuteOptions): Promise<McpServer> {
+export async function createSearchExecuteMcpServer(o: SearchExecuteOptions | SearchExecuteOptions<"worker">): Promise<McpServer> {
   const max = o.maxResponseChars ?? 24_000;
   if (!Number.isInteger(max) || max < 0) throw new Error("maxResponseChars must be a nonnegative integer");
   const resources = await connectMcpResources(o);

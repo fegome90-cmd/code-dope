@@ -13,7 +13,14 @@ import { providerSpecs, runCall, toProviders } from "./worker-bridge.js";
 export const WORKER_ENTRY = new URL(import.meta.url.endsWith(".ts") ? "./worker-entry.ts" : "./worker-entry.js", import.meta.url);
 export class WorkerExecutor {
     #o;
+    #limit;
+    #live = 0;
     constructor(options = {}) {
+        const { maxLiveWorkers } = options;
+        if (maxLiveWorkers !== undefined && (!Number.isSafeInteger(maxLiveWorkers) || maxLiveWorkers < 1)) {
+            throw new RangeError("WorkerExecutor: maxLiveWorkers must be a positive safe integer");
+        }
+        this.#limit = maxLiveWorkers ?? Infinity;
         this.#o = options;
     }
     execute(code, providersOrFns, options) {
@@ -21,23 +28,37 @@ export class WorkerExecutor {
             return Promise.resolve({ result: undefined, error: "WorkerExecutor does not support connector bindings", logs: [] });
         }
         const providers = toProviders(providersOrFns);
-        const { workerHeapMb = 128, killGraceMs = 1_000, ...quickjs } = this.#o;
+        const { maxLiveWorkers: _limit, workerHeapMb = 128, killGraceMs = 1_000, ...quickjs } = this.#o;
         const timeoutMs = quickjs.timeoutMs ?? 30_000;
+        if (this.#live >= this.#limit) {
+            return Promise.resolve({ result: undefined, error: "Worker capacity exhausted", logs: [] });
+        }
         return new Promise((resolve) => {
             let settled = false;
-            const worker = new Worker(WORKER_ENTRY, {
-                workerData: { mode: "once", code, providers: providerSpecs(providers), options: { ...quickjs, timeoutMs } },
-                env: {},
-                stderr: true, // capture emscripten abort noise instead of inheriting it
-                resourceLimits: { maxOldGenerationSizeMb: workerHeapMb },
-            });
+            this.#live++;
+            let worker;
+            try {
+                worker = new Worker(WORKER_ENTRY, {
+                    workerData: { mode: "once", code, providers: providerSpecs(providers), options: { ...quickjs, timeoutMs } },
+                    env: {},
+                    stderr: true, // capture emscripten abort noise instead of inheriting it
+                    resourceLimits: { maxOldGenerationSizeMb: workerHeapMb },
+                });
+            }
+            catch (error) {
+                this.#live--;
+                throw error;
+            }
             worker.stderr.resume();
             const finish = (r) => {
                 if (settled)
                     return;
                 settled = true;
                 clearTimeout(kill);
-                void worker.terminate();
+                void worker.terminate().catch(() => {
+                    // Never expose the rejection payload or release a thread before exit.
+                    process.emitWarning("WorkerExecutor: worker termination failed", { code: "CODE_DOPE_WORKER_TERMINATION_FAILED" });
+                });
                 resolve(r);
             };
             const kill = setTimeout(() => finish({ result: undefined, error: `Execution timed out after ${timeoutMs}ms (worker terminated)`, logs: [] }), timeoutMs + killGraceMs);
@@ -50,7 +71,10 @@ export class WorkerExecutor {
                     worker.postMessage(reply);
             });
             worker.on("error", (e) => finish({ result: undefined, error: `Sandbox worker failed: ${e.message}`, logs: [] }));
-            worker.on("exit", (c) => finish({ result: undefined, error: `Sandbox worker exited (code ${c})`, logs: [] }));
+            worker.once("exit", (c) => {
+                this.#live--;
+                finish({ result: undefined, error: `Sandbox worker exited (code ${c})`, logs: [] });
+            });
         });
     }
 }
