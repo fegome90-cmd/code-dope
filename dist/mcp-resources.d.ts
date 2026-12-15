@@ -3,18 +3,17 @@ import type { Executor } from "@cloudflare/codemode";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { ToolEntry } from "./discovery-core.ts";
-import { type Isolation } from "./executor/default.ts";
-import { type PooledWorkerExecutorOptions } from "./executor/pool-executor.ts";
-type Options = {
+import { type ExecutorSettings, type Isolation } from "./executor/default.ts";
+type Options<Mode extends Isolation> = {
     upstream: McpServer;
     executor?: Executor;
-    isolation?: Isolation;
-    executorOptions?: PooledWorkerExecutorOptions;
+    isolation?: Mode;
+    executorOptions?: ExecutorSettings<Mode>;
 };
 type CallToolResult = Awaited<ReturnType<Client["callTool"]>>;
 type McpResources = Awaited<ReturnType<typeof connectMcpResources>>;
 export declare function closeAll(operations: Array<() => Promise<void>>): Promise<void>;
-export declare function connectMcpResources(o: Options): Promise<{
+export declare function connectMcpResources(o: Options<Isolation> | Options<"worker">): Promise<{
     callTool: (params: Parameters<Client["callTool"]>[0], options?: Parameters<Client["callTool"]>[2]) => Promise<{
         [x: string]: unknown;
         content: ({

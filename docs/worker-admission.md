@@ -8,6 +8,12 @@ import { createDefaultExecutor } from "code-dope";
 const executor = createDefaultExecutor("worker", { maxLiveWorkers: 4 });
 ```
 
+En `createCodeRunner`, use `executor: { maxLiveWorkers: 4 }`. En `createCodeModeMcpServer` y `createSearchExecuteMcpServer`, use `executorOptions: { maxLiveWorkers: 4 }` si el adaptador crea el ejecutor. En los tres casos, omita `isolation` o indique `"worker"`. Si el modo es dinámico, compruebe que sea `"worker"` antes de pasar el límite.
+
+Si declara el tipo de las opciones por separado, use `CodeRunnerOptions<"worker">`,
+`CodeModeMcpOptions<"worker">` o `SearchExecuteOptions<"worker">` para incluir el límite.
+Sin el parámetro de tipo, las interfaces admiten cualquier modo y solo las opciones comunes.
+
 La fábrica lee `maxLiveWorkers` una sola vez al crear el ejecutor, incluso si
 la opción proviene de un getter heredado o de una propiedad no enumerable.
 En `pool` e `inline` rechaza el límite también en esos casos.

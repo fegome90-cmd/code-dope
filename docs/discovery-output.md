@@ -35,6 +35,17 @@ profundidad, trabajo y tamaño. Una referencia recursiva se corta con
 `unknown`. Se descartan contenedores mal formados como `properties: "bad"`,
 pero no se valida el esquema completo ni el valor en tiempo de ejecución.
 
+Si falla la lectura o la conversión de la salida, se conserva el tipo de
+entrada y solo esa salida pasa a `unknown`. Si `$ref` es una propiedad
+heredada o tiene un getter, la salida pasa a `unknown` sin invocarlo.
+Las referencias locales declaradas como datos propios siguen funcionando.
+También se usa `unknown` cuando
+un objeto, incluso anidado, combina campos declarados con un esquema en
+`additionalProperties`. En TypeScript, el índice de cadena también se
+aplica a los campos declarados. Por precaución, no se intenta demostrar
+que sus tipos sean compatibles. Los diccionarios sin campos declarados
+conservan su tipo.
+
 Los adaptadores MCP no activan esta opción. Aunque `structuredContent` cumpla
 el esquema, `toolResult` tiene prioridad y puede tener otra forma. La
 [prueba en sombra](../tests/discovery-output.test.ts) compara declaraciones

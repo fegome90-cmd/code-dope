@@ -6,10 +6,15 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import type { ToolEntry } from "./discovery-core.ts";
-import { createDefaultExecutor, type Isolation } from "./executor/default.ts";
-import { PooledWorkerExecutor, type PooledWorkerExecutorOptions } from "./executor/pool-executor.ts";
+import { createDefaultExecutor, type ExecutorSettings, type Isolation } from "./executor/default.ts";
+import { PooledWorkerExecutor } from "./executor/pool-executor.ts";
 
-type Options = { upstream: McpServer; executor?: Executor; isolation?: Isolation; executorOptions?: PooledWorkerExecutorOptions };
+type Options<Mode extends Isolation> = {
+  upstream: McpServer;
+  executor?: Executor;
+  isolation?: Mode;
+  executorOptions?: ExecutorSettings<Mode>;
+};
 type CallToolResult = Awaited<ReturnType<Client["callTool"]>>;
 type McpResources = Awaited<ReturnType<typeof connectMcpResources>>;
 
@@ -19,7 +24,7 @@ export async function closeAll(operations: Array<() => Promise<void>>): Promise<
   if (failed?.status === "rejected") throw failed.reason;
 }
 
-export async function connectMcpResources(o: Options) {
+export async function connectMcpResources(o: Options<Isolation> | Options<"worker">) {
   if (o.upstream.server.transport) throw new Error("Upstream MCP server is already connected; its connection is caller-owned");
   const inner = o.executor ?? createDefaultExecutor(o.isolation, o.executorOptions);
   const ownedPool = o.executor === undefined && inner instanceof PooledWorkerExecutor ? inner : undefined;
