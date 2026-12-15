@@ -25,20 +25,99 @@ export function searchTools(catalog, query, limit = 5) {
         .slice(0, limit)
         .map((x) => x.t);
 }
-// Reject malformed containers before the renderer enumerates them as fields.
-// This shallow check is not a JSON Schema validator.
-function outputFor(tool, enabled) {
+// A TS string index also constrains named fields, unlike additionalProperties.
+// Check nested schemas (including local reference targets) without following cycles.
+function unsafeOutput(root) {
+    const pending = new Set([root]);
+    // Follow only schema edges used by the renderer, never arbitrary annotation data.
+    const edges = new Set(["properties", "additionalProperties", "items", "prefixItems", "anyOf", "oneOf", "allOf"]);
+    let remaining = 50_000;
+    // A map's keys are user-defined names, not schema keywords.
+    function scanChildren(node, nameMap) {
+        for (const key in node) {
+            if (--remaining < 0)
+                return true;
+            const field = Object.getOwnPropertyDescriptor(node, key);
+            if (!field)
+                continue;
+            // Accessors may return different values on the generator's second read.
+            if (field.get)
+                return true;
+            if (!nameMap && !edges.has(key))
+                continue;
+            const child = field.value;
+            if (!child || typeof child !== "object")
+                continue;
+            if (!nameMap && (key === "properties" || Array.isArray(child))) {
+                if (scanChildren(child, true))
+                    return true;
+            }
+            else {
+                pending.add(child);
+            }
+        }
+        return false;
+    }
+    for (const node of pending) {
+        // A local pointer can make an otherwise unused value a schema.
+        // The renderer reads $ref again. Only trust an own data property.
+        const descriptor = Object.getOwnPropertyDescriptor(node, "$ref");
+        if (descriptor ? !("value" in descriptor) : "$ref" in node)
+            return true;
+        const ref = descriptor?.value;
+        if (typeof ref === "string" && ref) {
+            if (!ref.startsWith("#/"))
+                continue;
+            remaining -= ref.length;
+            if (remaining < 0)
+                return true;
+            let target = root;
+            for (const part of ref.slice(2).split("/")) {
+                const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
+                if (!target || typeof target !== "object")
+                    break;
+                const field = Object.getOwnPropertyDescriptor(target, key);
+                if (field?.get)
+                    return true;
+                target = field?.value;
+            }
+            if (target && typeof target === "object" && !Array.isArray(target))
+                pending.add(target);
+            continue;
+        }
+        const { properties, additionalProperties } = node;
+        if (properties && additionalProperties && additionalProperties !== true) {
+            for (const key in properties)
+                if (Object.hasOwn(properties, key))
+                    return true;
+        }
+        if (scanChildren(node, false))
+            return true;
+    }
+    return false;
+}
+function outputFor(tool, enabled, preflight = false) {
     if (enabled !== true)
         return undefined;
-    const schema = tool.outputSchema;
-    if (!schema || typeof schema !== "object" || Array.isArray(schema))
+    try {
+        const schema = tool.outputSchema;
+        if (!schema || typeof schema !== "object" || Array.isArray(schema))
+            return undefined;
+        const { properties, required } = schema;
+        if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties)))
+            return undefined;
+        if (required !== undefined && !Array.isArray(required))
+            return undefined;
+        if (unsafeOutput(schema))
+            return undefined;
+        // The ordinary generator discards both types on a rendering error.
+        if (preflight)
+            jsonSchemaToType(schema, "Output");
+        return schema;
+    }
+    catch {
         return undefined;
-    const { properties, required } = schema;
-    if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties)))
-        return undefined;
-    if (required !== undefined && !Array.isArray(required))
-        return undefined;
-    return schema;
+    }
 }
 /** TypeScript declarations for a subset of tools (Cloudflare generator, vendored). */
 export function typesFor(tools, ambiguous = collisions(tools.map((t) => t.name)), structuredOutputs = false) {
@@ -73,6 +152,6 @@ export function typesFor(tools, ambiguous = collisions(tools.map((t) => t.name))
     return generateTypesFromJsonSchema(Object.fromEntries(tools.map((t) => [t.name, {
             description: t.description,
             inputSchema: (t.inputSchema ?? { type: "object" }),
-            outputSchema: outputFor(t, structuredOutputs),
+            outputSchema: outputFor(t, structuredOutputs, true),
         }])));
 }

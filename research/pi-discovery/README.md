@@ -25,7 +25,8 @@ sintéticos y se consideran aptos para compartir. No se ejecutan herramientas.
 
 `searchTools` determina la respuesta. La función pública `searchCatalog`
 de Pi recibe una copia independiente. La prueba compara el orden local completo
-con una referencia independiente y comprueba el primer resultado esperado:
+con una llamada directa a `searchTools`. Para cada buscador, la tabla fija por
+separado el primer resultado esperado o la ausencia de resultados:
 
 | Consulta | Code Dope | Pi |
 | --- | --- | --- |

@@ -9,8 +9,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Executor } from "@cloudflare/codemode";
-import type { Isolation } from "./executor/default.ts";
-import type { PooledWorkerExecutorOptions } from "./executor/pool-executor.ts";
+import type { ExecutorSettings, Isolation } from "./executor/default.ts";
 import { collisions, policyAllows, validatePolicyPrefixes, withPolicy, type ToolPolicy } from "./policy.ts";
 import { typesFor } from "./discovery-core.ts";
 import { sanitizeToolName } from "./vendor/cf-utils.ts";
@@ -31,22 +30,22 @@ ${HELPERS_DOC}
 
 {{example}}`;
 
-export interface CodeModeMcpOptions {
+export interface CodeModeMcpOptions<Mode extends Isolation = Isolation> {
   /** Upstream MCP server whose tools become `codemode.*` methods. */
   upstream: McpServer;
   /** Policy applied to every programmatic tool call. Required: there is no permissive default. */
   policy: ToolPolicy;
   /** Inner executor. Default: createDefaultExecutor(isolation, executorOptions) with helpers preloaded. */
   executor?: Executor;
-  executorOptions?: PooledWorkerExecutorOptions;
-  /** Default "worker". */
-  isolation?: Isolation;
   description?: string;
+  /** Default "worker". */
+  isolation?: Mode;
+  executorOptions?: ExecutorSettings<Mode>;
 }
 
 export { createSearchExecuteMcpServer, type SearchExecuteOptions } from "./discovery.ts";
 
-export async function createCodeModeMcpServer(o: CodeModeMcpOptions): Promise<McpServer> {
+export async function createCodeModeMcpServer(o: CodeModeMcpOptions | CodeModeMcpOptions<"worker">): Promise<McpServer> {
   const resources = await connectMcpResources(o);
   const { callTool, tools, inner } = resources;
   try {

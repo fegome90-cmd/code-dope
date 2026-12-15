@@ -38,16 +38,77 @@ export function searchTools(catalog: ToolEntry[], query: string, limit = 5): Too
     .map((x) => x.t);
 }
 
-// Reject malformed containers before the renderer enumerates them as fields.
-// This shallow check is not a JSON Schema validator.
-function outputFor(tool: ToolEntry, enabled: boolean): JSONSchema7 | undefined {
+// A TS string index also constrains named fields, unlike additionalProperties.
+// Check nested schemas (including local reference targets) without following cycles.
+function unsafeOutput(root: JSONSchema7): boolean {
+  const pending = new Set<object>([root]);
+  // Follow only schema edges used by the renderer, never arbitrary annotation data.
+  const edges = new Set(["properties", "additionalProperties", "items", "prefixItems", "anyOf", "oneOf", "allOf"]);
+  let remaining = 50_000;
+  // A map's keys are user-defined names, not schema keywords.
+  function scanChildren(node: object, nameMap: boolean): boolean {
+    for (const key in node) {
+      if (--remaining < 0) return true;
+      const field = Object.getOwnPropertyDescriptor(node, key);
+      if (!field) continue;
+      // Accessors may return different values on the generator's second read.
+      if (field.get) return true;
+      if (!nameMap && !edges.has(key)) continue;
+      const child: unknown = field.value;
+      if (!child || typeof child !== "object") continue;
+      if (!nameMap && (key === "properties" || Array.isArray(child))) {
+        if (scanChildren(child, true)) return true;
+      } else {
+        pending.add(child);
+      }
+    }
+    return false;
+  }
+  for (const node of pending) {
+    // A local pointer can make an otherwise unused value a schema.
+    // The renderer reads $ref again. Only trust an own data property.
+    const descriptor = Object.getOwnPropertyDescriptor(node, "$ref");
+    if (descriptor ? !("value" in descriptor) : "$ref" in node) return true;
+    const ref: unknown = descriptor?.value;
+    if (typeof ref === "string" && ref) {
+      if (!ref.startsWith("#/")) continue;
+      remaining -= ref.length;
+      if (remaining < 0) return true;
+      let target: unknown = root;
+      for (const part of ref.slice(2).split("/")) {
+        const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
+        if (!target || typeof target !== "object") break;
+        const field = Object.getOwnPropertyDescriptor(target, key);
+        if (field?.get) return true;
+        target = field?.value;
+      }
+      if (target && typeof target === "object" && !Array.isArray(target)) pending.add(target);
+      continue;
+    }
+    const { properties, additionalProperties } = node as JSONSchema7;
+    if (properties && additionalProperties && additionalProperties !== true) {
+      for (const key in properties) if (Object.hasOwn(properties, key)) return true;
+    }
+    if (scanChildren(node, false)) return true;
+  }
+  return false;
+}
+
+function outputFor(tool: ToolEntry, enabled: boolean, preflight = false): JSONSchema7 | undefined {
   if (enabled !== true) return undefined;
-  const schema = tool.outputSchema;
-  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return undefined;
-  const { properties, required } = schema as JSONSchema7;
-  if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties))) return undefined;
-  if (required !== undefined && !Array.isArray(required)) return undefined;
-  return schema as JSONSchema7;
+  try {
+    const schema = tool.outputSchema as JSONSchema7;
+    if (!schema || typeof schema !== "object" || Array.isArray(schema)) return undefined;
+    const { properties, required } = schema;
+    if (properties !== undefined && (!properties || typeof properties !== "object" || Array.isArray(properties))) return undefined;
+    if (required !== undefined && !Array.isArray(required)) return undefined;
+    if (unsafeOutput(schema)) return undefined;
+    // The ordinary generator discards both types on a rendering error.
+    if (preflight) jsonSchemaToType(schema, "Output");
+    return schema;
+  } catch {
+    return undefined;
+  }
 }
 
 /** TypeScript declarations for a subset of tools (Cloudflare generator, vendored). */
@@ -86,7 +147,7 @@ export function typesFor(
     Object.fromEntries(tools.map((t) => [t.name, {
       description: t.description,
       inputSchema: (t.inputSchema ?? { type: "object" }) as JSONSchema7,
-      outputSchema: outputFor(t, structuredOutputs),
+      outputSchema: outputFor(t, structuredOutputs, true),
     }])),
   );
 }
